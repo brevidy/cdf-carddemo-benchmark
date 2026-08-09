@@ -1,0 +1,43 @@
+program,archetype,score,fabrications
+COPAUS2C,CICS Other,100.0,0
+CBACT04C,Batch File Maintenance,99.9,0
+COACCT01,CICS Other,99.8,0
+COCRDLIC,CICS Menu,99.8,0
+CBACT02C,Batch File Maintenance,99.7,0
+CBACT03C,Batch File Maintenance,99.7,0
+CBACT01C,Batch File Maintenance,99.5,0
+CBTRN03C,Batch Report,99.5,0
+COBTUPDT,Batch File Maintenance,99.3,0
+COCRDSLC,CICS Inquiry,99.3,0
+CBTRN01C,Batch File Maintenance,99.3,0
+COUSR01C,CICS Data Entry,99.3,0
+COADM01C,CICS Menu,99.2,0
+COTRTUPC,CICS Inquiry,99.2,0
+CBCUS01C,Batch File Maintenance,99.1,0
+COTRN02C,CICS Data Entry,99.1,0
+COPAUA0C,CICS Other,99.0,0
+COPAUS0C,CICS Inquiry,99.0,0
+COTRTLIC,CICS Menu,99.0,0
+COCRDUPC,CICS Data Entry,98.9,0
+COUSR03C,CICS Data Entry,98.9,0
+COACTVWC,CICS Inquiry,98.8,0
+CBSTM03B,Batch File Maintenance,98.8,0
+PAUDBUNL,Batch File Maintenance,98.7,0
+CBSTM03A,Batch Report,98.7,0
+CODATE01,CICS Other,98.7,0
+CORPT00C,CICS Inquiry,98.6,0
+CBTRN02C,Batch File Maintenance,98.5,0
+COSGN00C,CICS Inquiry,98.5,0
+COUSR00C,CICS Menu,98.5,0
+CBPAUP0C,Called Subprogram,98.4,0
+CSUTLDTC,Called Subprogram,98.2,0
+COACTUPC,CICS Data Entry,98.1,0
+COPAUS1C,CICS Inquiry,98.0,0
+COBSWAIT,Batch Utility,97.7,0
+COUSR02C,CICS Data Entry,97.6,0
+COTRN01C,CICS Inquiry,97.4,0
+PAUDBLOD,Batch File Maintenance,97.2,0
+COMEN01C,CICS Menu,97.1,0
+COTRN00C,CICS Menu,97.0,0
+DBUNLDGS,Called Subprogram,96.5,0
+COBIL00C,CICS Data Entry,96.5,0

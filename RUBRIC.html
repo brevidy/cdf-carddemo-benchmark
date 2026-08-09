@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>RUBRIC — CDF CardDemo Benchmark</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  body { max-width: 48em; margin: 2em auto; padding: 0 1em; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; }
+  h1, h2, h3 { line-height: 1.25; } h1 { border-bottom: 2px solid #ddd; padding-bottom: .3em; } h2 { border-bottom: 1px solid #eee; padding-bottom: .2em; margin-top: 1.6em; }
+  code { background: #f6f8fa; padding: .1em .3em; border-radius: 3px; font-size: .92em; }
+  pre { background: #f6f8fa; padding: .8em; border-radius: 6px; overflow-x: auto; } pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1em 0; } th, td { border: 1px solid #ccc; padding: .35em .7em; } th { background: #f5f5f5; }
+  blockquote { border-left: 4px solid #ccc; margin-left: 0; padding-left: 1em; color: #444; }
+  a { color: #0b57a4; }
+  </style>
+</head>
+<body>
+<h1 id="scoring-rubric">Scoring rubric</h1>
+<p>Every Program Logic Manual (PLM) is scored 0–100 so the corpus result
+is <em>interpretable</em>, not a bare marketing number. The rubric is
+<strong>archetype-specific</strong>: a program is classified into one of
+eight archetypes first (see <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §2), and each
+archetype is scored on <strong>six maintenance-scenario tasks</strong>
+with archetype-appropriate weights. The tasks and weights below are the
+<strong>live rubric weights used to score this corpus</strong> —
+extracted from the scoring harness, not illustrative.</p>
+<h2 id="how-a-score-is-computed">How a score is computed</h2>
+<ol type="1">
+<li><strong>Classify</strong> the program into one archetype.</li>
+<li><strong>Score six tasks</strong>, each 0–100. A task is a concrete
+maintenance question a programmer would bring to the PLM (e.g. <em>"A
+master record was corrupted after this job ran — trace what updates were
+made"</em>). Each task score is <strong>multiplicative —
+<code>coverage × quality × 100</code></strong> — so a PLM that covers a
+scenario broadly but shallowly, or narrowly but well, cannot max the
+task; it must be both complete and correct.</li>
+<li><strong>Weighted average</strong> the six task scores using that
+archetype's weights (each column below sums to 100%) → the program's
+0–100 score.</li>
+<li><strong><code>grounding_coverage</code></strong> (how much of each
+claim traces to a citation) is measured and reported but is
+<strong>diagnostic only — it never feeds the score.</strong></li>
+</ol>
+<p>Two things sit <em>outside</em> this weighted average and are handled
+separately: the <strong>fabrication hard-gate</strong> (below) and
+<strong>critical-error penalties</strong> (a direct source contradiction
+can cap a task regardless of coverage).</p>
+<h2 id="the-six-tasks-and-weights-per-archetype">The six tasks and
+weights, per archetype</h2>
+<p>Every archetype carries <strong>Business Purpose</strong> (what/why)
+and <strong>Error Handling</strong> (failure paths); the middle four
+tasks are what distinguishes the archetype.</p>
+<h3 id="cics-inquiry--online-readdisplay">CICS Inquiry — online
+read/display</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">10%</td>
+</tr>
+<tr>
+<td>Screen Flow / State Machine</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Trace File→Screen Data Flow</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Search / Lookup Logic</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>PF-Key Navigation</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cics-data-entry--online-createupdate">CICS Data Entry — online
+create/update</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">10%</td>
+</tr>
+<tr>
+<td>Screen Flow / State Machine</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Field Validation</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Trace Screen→File Data Flow</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>PF-Key Dispatch</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cics-menu--navigation">CICS Menu — navigation</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Menu Options &amp; Routing</td>
+<td style="text-align: center;">30%</td>
+</tr>
+<tr>
+<td>PF-Key Dispatch</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Screen Layout</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Program Transfer Logic</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cics-other--other-online-cics">CICS Other — other online
+CICS</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Transaction Processing Logic</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Data Access</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>External Dependencies</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>COMMAREA Interface</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="batch-file-maintenance--master-file-update">Batch File
+Maintenance — master-file update</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>File Update Logic (REWRITE/DELETE/WRITE)</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Trace Input→Output Data Flow</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Record Matching / Selection</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>File Processing Logic</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="batch-report--report-production">Batch Report — report
+production</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Totaling Hierarchy</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Report Layout</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Trace Input→Output Data Flow</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>File Processing Logic</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="batch-utility--support--utility">Batch Utility — support /
+utility</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Program Function</td>
+<td style="text-align: center;">25%</td>
+</tr>
+<tr>
+<td>Trace Input→Output Data Flow</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Dependencies</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Processing Logic</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<h3 id="called-subprogram--reusable-calld-module">Called Subprogram —
+reusable CALL'd module</h3>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th style="text-align: center;">Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business Purpose</td>
+<td style="text-align: center;">15%</td>
+</tr>
+<tr>
+<td>Interface Contract</td>
+<td style="text-align: center;">30%</td>
+</tr>
+<tr>
+<td>Trace Input→Output Parameters</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Processing Logic</td>
+<td style="text-align: center;">20%</td>
+</tr>
+<tr>
+<td>Caller Integration</td>
+<td style="text-align: center;">10%</td>
+</tr>
+<tr>
+<td>Error Handling</td>
+<td style="text-align: center;">5%</td>
+</tr>
+</tbody>
+</table>
+<p>The weights encode what a maintainer of <em>that</em> kind of program
+actually needs: a called subprogram's value is its <strong>interface
+contract</strong> (30%), a menu's is its <strong>routing</strong> (30%),
+an inquiry's is the <strong>file→screen data flow</strong> (25%).
+Business Purpose and Error Handling are held light (10–25% / 5%) so the
+discriminating middle tasks drive the score.</p>
+<h2
+id="fabrication-a-separate-hard-gate-checked-before-any-task-scoring">Fabrication:
+a separate hard gate (checked <em>before</em> any task scoring)</h2>
+<p>Fabrication is <strong>not</strong> a scored dimension that can be
+averaged against good writing. It is a <strong>pass/fail
+pre-check</strong> run <em>before</em> the six tasks are scored: every
+named entity in the PLM — field, paragraph, file/dataset, copybook, CICS
+command/map, CALL'd program — is resolved against the source and its
+Structured Technical Baseline. <strong>Any entity not found → the PLM is
+rejected and re-processed, not patched</strong>
+(<code>total_fabrications &gt; 0</code> ⇒ verdict
+<code>UNACCEPTABLE</code>, task scoring is skipped). File-name variants
+that denote the <em>same</em> resource (JCL DDNAME, CICS dataset name,
+WS literal, FD name) are all treated as grounded — the gate does not
+trip on a legitimate alias. Full definition: <a
+href="FABRICATION-DETECTION.html"><code>FABRICATION-DETECTION.html</code></a>.</p>
+<p>This is why the corpus result is reported as <strong>two distinct
+facts</strong> — a quality score <strong>and</strong> zero fabrications
+— never folded into one.</p>
+<h2
+id="not-applicable--absent-why-humility-is-scored-as-correctness">Not-applicable
+≠ absent (why humility is scored as correctness)</h2>
+<p>A required element that genuinely does not apply to a program (e.g. a
+JCL trigger for a called subprogram) is marked <strong>NOT_APPLICABLE
+and is not penalized.</strong> A <em>source-true statement of an
+absence</em> — "no in-program trigger; invoked by an external scheduler
+not in the corpus" — counts as <strong>VERIFIED, not a gap.</strong>
+<code>ABSENT</code> is reserved for a required fact the PLM simply
+failed to provide. The rubric therefore rewards a PLM that says
+<em>"this cannot be determined from source"</em> over one that
+confidently asserts an unverifiable fact.</p>
+<h2 id="scoring-bands">Scoring bands</h2>
+<table>
+<thead>
+<tr>
+<th>Band</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>95–100</td>
+<td>Production-trustworthy: a maintenance programmer can rely on the PLM
+without cross-referencing source for basic comprehension. This is the
+production bar.</td>
+</tr>
+<tr>
+<td>85–94</td>
+<td>Strong; minor gaps or under-qualified inferences.</td>
+</tr>
+<tr>
+<td>70–84</td>
+<td>Useful but requires source cross-reference on key claims.</td>
+</tr>
+<tr>
+<td>&lt; 70</td>
+<td>Not fit for unsupervised maintenance use.</td>
+</tr>
+</tbody>
+</table>
+<p>The production bar is <strong>aggregate ≥ 95</strong> with <strong>no
+individual task scoring below 90</strong> on the score of record (the
+median of the three grading rolls, <code>METHODOLOGY.html</code> §4.3;
+every sub-90 roll individually triaged). The 95–100 top band matches
+this internal bar. The benchmark is <strong>not published until every
+program either clears the no-task-below-90 floor or carries an
+individually-audited, recorded grading-artifact exception</strong> — a
+documented grader error on a correct document, never a document defect —
+so the published claim matches the audit trail rather than resting on an
+unqualified "universally." Judge <em>consistency</em> (not inter-rater
+human agreement) is the relevant control here — handled by the
+multi-roll median in <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §4.3.</p>
+<h2 id="why-perfect-scores-are-rare-and-thats-correct">Why perfect
+scores are rare (and that's correct)</h2>
+<p>The rubric intentionally does <strong>not</strong> award points for
+confidently stating things that cannot be mechanically verified from
+source — e.g. <em>who consumes a report</em> or <em>when a batch job is
+scheduled in production</em>. A PLM that qualifies such statements as
+inferences scores higher than one that asserts them as fact. This —
+together with the multiplicative <code>coverage × quality</code> per
+task — is what keeps scores honest.</p>
+<p>The "rare" is a statement about the <strong>corpus aggregate, not
+individual programs.</strong> Many individual programs legitimately earn
+a <strong>median of 100</strong> — a program with no non-derivable
+operational context to qualify (a self-contained subprogram, a program
+whose every claim resolves to source) can and does score a clean 100
+across all three rolls. What is rare is the <em>whole-corpus
+average</em> sitting at 100: across programs of every archetype, some
+carry inherently non-derivable context (report consumers, production
+schedules) that a correct PLM must hedge rather than assert, which pulls
+the aggregate to ~98–99. So a per-program 100 is expected and correct; a
+corpus-wide 100 would be the red flag. In regulated environments,
+appropriate epistemic humility is part of correctness, not a deduction
+from it.</p>
+</body>
+</html>

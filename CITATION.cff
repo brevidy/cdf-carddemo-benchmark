@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+title: "CDF CardDemo Benchmark: Measuring Automated Documentation Quality for Legacy COBOL"
+message: "If you reference this benchmark, please cite it as below."
+type: dataset
+authors:
+  - family-names: Materna
+    given-names: Tony
+    affiliation: Brevidy
+  - family-names: Shumate
+    given-names: Lincoln
+    affiliation: Brevidy
+url: "https://brevidy.com"
+repository-code: "https://github.com/brevidy/cdf-carddemo-benchmark"
+abstract: >-
+  A reproducible methodology, scoring rubric, and results for evaluating automated
+  Program Logic Manual (PLM) generation for legacy COBOL, benchmarked against the
+  open-source AWS CardDemo reference application. Reports a mean rubric score of
+  98.7/100 (standard deviation 0.9, n = 42) across 42 programs and 8 archetypes,
+  with zero entity fabrications.
+keywords:
+  - COBOL
+  - mainframe modernization
+  - legacy documentation
+  - AWS CardDemo
+  - program logic manual
+  - AI documentation
+  - benchmark
+license: CC-BY-4.0
+version: "1.0.0"
+date-released: "2026-08-06"

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Sample deliverable: CBTRN03C</title>
+</head><body>
+<h1>Sample deliverable: CBTRN03C</h1>
+<p><a href="CBTRN03C_gold_plm.pdf"><code>CBTRN03C_gold_plm.pdf</code></a> is a complete, unedited Program Logic Manual produced by CDF for the CardDemo daily transaction detail report program <strong>CBTRN03C</strong>. It is the exact artifact that scored <strong>99.5</strong> in the published benchmark (score of record <code>d7dce794</code>), reproduced here so you can judge the output directly rather than taking the number on faith. An HTML rendering of the same manual is in <a href="CBTRN03C_gold_plm.html"><code>CBTRN03C_gold_plm.html</code></a>.</p>
+<p>A benchmark number is a claim. A downloadable deliverable, with the source it was generated from sitting beside it, is evidence.</p>
+<h2>How to verify the citations</h2>
+<p>Every fact in the manual carries a line citation of the form <code>(L...)</code>. <strong>Those line numbers index <a href="CBTRN03C.expanded.cbl"><code>CBTRN03C.expanded.cbl</code></a>, shipped in this folder: the copybook-expanded source, not the raw program file.</strong> CDF documents against the expanded source because that is the artifact its extraction operates on. Inlining the COPY members means every field a citation refers to is present at a single, stable line number.</p>
+<p>Practically: open <code>CBTRN03C.expanded.cbl</code>, go to the cited line, and confirm the fact. Pick any assertion in the manual and check it against <strong>this</strong> file.</p>
+<p>The manual's header names the source as <code>CBTRN03C.CBL</code>, which is the program's original name in the AWS CardDemo repository. The line numbers are the expanded file's, because copybook inlining shifts them; a citation into the raw, unexpanded <code>CBTRN03C.cbl</code> would not line up. Shipping the expanded source alongside the manual removes that ambiguity. What you verify against is exactly what was cited.</p>
+<p>Five COPY members are inlined, each delimited by <code>&gt;&gt;&gt; BEGIN COPY</code> and <code>&lt;&lt;&lt; END COPY</code> marker comments so that the modification is visible in place and the original is reconstructable:</p>
+<table>
+<thead><tr><th>Copybook</th><th>Inlined at</th><th>What it carries</th></tr></thead><tbody>
+<tr><td><code>CVTRA05Y</code></td><td>L93-L115</td><td>Transaction record, 350 bytes</td></tr>
+<tr><td><code>CVACT03Y</code></td><td>L120-L132</td><td>Card cross-reference record, 50 bytes</td></tr>
+<tr><td><code>CVTRA03Y</code></td><td>L137-L148</td><td>Transaction type record, 60 bytes</td></tr>
+<tr><td><code>CVTRA04Y</code></td><td>L153-L166</td><td>Transaction category record, 60 bytes</td></tr>
+<tr><td><code>CVTRA07Y</code></td><td>L171-L245</td><td>Report line and total structures</td></tr>
+</tbody></table>
+<h2>Provenance and license</h2>
+<p><code>CBTRN03C.expanded.cbl</code> is a copybook-inlined <strong>derivative</strong> of the program and its COPY members from <a href="https://github.com/aws-samples/aws-mainframe-modernization-carddemo">AWS CardDemo</a>, which is licensed under the Apache License, Version 2.0. The original Amazon copyright and the full Apache-2.0 notice are retained verbatim in the file header, and the inlining is marked in place, so the modification is both explicit and reversible. It is redistributed here as a derivative work under that license, with attribution to Amazon Web Services. See <a href="../LICENSE"><code>LICENSE</code></a>.</p>
+<h2>What the citations do and do not guarantee</h2>
+<p>The citations are line-accurate against the expanded source, and the hard gate rejects invented entities outright: no fabricated paragraph, file, program or field name reaches delivered output.</p>
+<p>Line-level <em>provenance</em>, meaning that a real entity is cited at the <em>right</em> line, is a separately spot-audited property rather than something the automated gate certifies. The gate checks that every named reference resolves to a real entity; it does not check that the line attached to it is the correct one. <a href="../METHODOLOGY.md"><code>METHODOLOGY.md</code></a> §5 states the boundary of what the automated checks cover, and why the two numbers this benchmark reports answer two different questions.</p>
+</body></html>

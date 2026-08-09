@@ -1,0 +1,1641 @@
+<!DOCTYPE html []>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="author" content="MarkdownViewer++" />
+    <title>CBTRN03C_gold_plm.md</title>
+    <style type="text/css">
+            
+/* Avoid page breaks inside the most common attributes, especially for exports (i.e. PDF) */
+td, h1, h2, h3, h4, h5, p, ul, ol, li {
+    page-break-inside: avoid; 
+}
+
+        </style>
+  </head>
+  <body>
+    <h1 id="program-logic-manual-cbtrn03c">Program Logic Manual — CBTRN03C</h1>
+    <p>
+      <em>Gold Standard PLM (v3 hybrid: L0 spine + unified-STB grounded). Archetype: <code>batch_report</code>. Program kind: batch.</em>
+    </p>
+    <hr />
+    <h2 id="s01-program-narrative">s01 — Program Narrative</h2>
+    <h3 id="purpose">Purpose</h3>
+    <p>
+      <strong>CBTRN03C</strong> is a batch COBOL program whose stated function is to <em>"Print the transaction detail report"</em> (per the source header comment block, L2–L5). It reads a date-filtered, card-sorted daily transaction file, enriches each transaction with descriptive lookups (card-account cross-reference, transaction type, transaction category), and writes a paginated <strong>Daily Transaction Report</strong> (<code>REPT-LONG-NAME</code> VALUE <code>'Daily Transaction Report'</code>, L178–L179) to a sequential report dataset. The report carries page headers, per-transaction detail lines, per-card account subtotals, per-page subtotals, and a grand total (per STB <code>data_division.working_storage.fields[]</code>; report line records <code>REPORT-NAME-HEADER</code>, <code>TRANSACTION-DETAIL-REPORT</code>, <code>REPORT-PAGE-TOTALS</code>, <code>REPORT-ACCOUNT-TOTALS</code>, <code>REPORT-GRAND-TOTALS</code>, L175–L237).</p>
+    <p>The program is classified <code>batch_report</code> and its lineage tier is <code>arithmetic</code> (per STB <code>metrics</code> / spine header), reflecting that its principal computed logic is the additive roll-up of transaction amounts into page, account, and grand totals.</p>
+    <h3 id="invocation-run-cadence">Invocation / Run Cadence</h3>
+    <p>CBTRN03C runs as a batch job step under JCL job <strong>TRANREPT</strong>, step <strong>STEP10R</strong> (per STB <code>jcl_facts.tier1_core.invocation</code>; the JCL deck is <code>jcl/TRANREPT.jcl</code>, per spine <code>INVOCATION_CONTEXT</code>). It is the <strong>terminal (third) step</strong> of a three-step pipeline (per <code>jcl_facts.tier2_enhanced.step_sequence</code>):</p>
+    <ol>
+      <li>
+        <code>STEP05R.PRC001</code> — IDCAMS (transaction VSAM → sequential backup)</li>
+      <li>
+        <code>STEP05R</code> — SORT (backup → date-filtered, card-sorted daily file)</li>
+      <li>
+        <code>STEP10R</code> — <strong>CBTRN03C</strong> (this program)</li>
+    </ol>
+    <ul>
+      <li>
+        <strong>Pipeline position.</strong> CBTRN03C runs after one upstream step: <code>STEP05R</code> (program SORT), whose <code>SORTOUT</code> DD feeds this step's <code>TRANFILE</code> DD (per <code>jcl_facts.tier2_enhanced.pipeline.upstream_steps[]</code>). There are no downstream steps (<code>pipeline.downstream_steps = []</code>).</li>
+      <li>
+        <strong>Prerequisites.</strong> The JCL names four prerequisite reference/parameter files consumed by this step (per <code>jcl_facts.tier2_enhanced.prerequisites[]</code>): the <code>CARDXREF</code>, <code>TRANTYPE</code>, and <code>TRANCATG</code> VSAM lookup files and the <code>DATEPARM</code> parameter file.</li>
+      <li>
+        <strong>Step ordering.</strong> This step runs after the <code>STEP05R</code> SORT that produces its input; it is the last of the three sequential steps (per <code>step_sequence</code>, order 3).</li>
+      <li>
+        <strong>Trigger / cadence.</strong> The JCL carries no explicit schedule or scheduler hint; the trigger is the JCL submission mechanism (job <code>TRANREPT</code>, notify <code>&amp;SYSUID</code>, per <code>jcl_facts.tier1_core.invocation</code>). No run frequency is asserted by the STB and none is inferred here.</li>
+    </ul>
+    <p>A key operational fact: the upstream SORT step (STEP05R) applies a DFSORT INCLUDE COND that pre-filters the transaction file to records whose processing date lies between the start and end parameter dates, and sorts ascending by card number. The raw SORT control statement (from <code>jcl_facts.tier1_core.sort_specifications.raw</code>) is:</p>
+    <pre>
+      <code>SORT FIELDS=(TRAN-CARD-NUM,A)
+ INCLUDE COND=(TRAN-PROC-DT,GE,PARM-START-DATE,AND,
+         TRAN-PROC-DT,LE,PARM-END-DATE)
+</code>
+    </pre>
+    <p>The sort key is the card-number field and the filter bounds the processing-date field to the parameter date window (these are DFSORT symbolic field names, not COBOL entities). This means the input reaching CBTRN03C is already date-bounded and card-ordered — context that matters for the in-program date check and control-break logic discussed in s05 and s11.</p>
+    <h3 id="io-summary">I/O Summary</h3>
+    <p>CBTRN03C touches <strong>6 files — 5 read (INPUT) and 1 written (OUTPUT)</strong> (per spine <code>DATA_FLOW</code> FILE ROLE COUNTS, counted by data direction):</p>
+    <table>
+      <thead>
+        <tr>
+          <th>File (FD)</th>
+          <th>Assign / DD</th>
+          <th>Organization</th>
+          <th>Direction</th>
+          <th>Record area</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>TRANSACT-FILE</code>
+          </td>
+          <td>TRANFILE</td>
+          <td>SEQUENTIAL</td>
+          <td>input (primary driver)</td>
+          <td>
+            <code>TRAN-RECORD</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>XREF-FILE</code>
+          </td>
+          <td>CARDXREF</td>
+          <td>INDEXED, RANDOM</td>
+          <td>input (lookup)</td>
+          <td>
+            <code>CARD-XREF-RECORD</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRANTYPE-FILE</code>
+          </td>
+          <td>TRANTYPE</td>
+          <td>INDEXED, RANDOM</td>
+          <td>input (lookup)</td>
+          <td>
+            <code>TRAN-TYPE-RECORD</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRANCATG-FILE</code>
+          </td>
+          <td>TRANCATG</td>
+          <td>INDEXED, RANDOM</td>
+          <td>input (lookup)</td>
+          <td>
+            <code>TRAN-CAT-RECORD</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>DATE-PARMS-FILE</code>
+          </td>
+          <td>DATEPARM</td>
+          <td>SEQUENTIAL</td>
+          <td>input (parameter)</td>
+          <td>
+            <code>WS-DATEPARM-RECORD</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>REPORT-FILE</code>
+          </td>
+          <td>TRANREPT</td>
+          <td>SEQUENTIAL</td>
+          <td>output (report)</td>
+          <td>
+            <code>FD-REPTFILE-REC</code>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p>The SELECT/FILE-CONTROL declarations are at L29–L57; the FD record areas at L61–L88 (per STB <code>environment_division</code> / <code>data_division.file_descriptions</code>). The primary input <code>TRANSACT-FILE</code> is read sequentially in the main loop; the three VSAM KSDS files (<code>XREF-FILE</code>, <code>TRANTYPE-FILE</code>, <code>TRANCATG-FILE</code>) are read RANDOM by key for per-transaction enrichment; <code>DATE-PARMS-FILE</code> is read once for the reporting date window; <code>REPORT-FILE</code> receives every report line via <code>WRITE FD-REPTFILE-REC</code> (L477).</p>
+    <hr />
+    <h2 id="s02-system-level-context">s02 — System-Level Context</h2>
+    <h3 id="jcl-context">JCL Context</h3>
+    <p>CBTRN03C is invoked by job <strong>TRANREPT</strong>, step <strong>STEP10R</strong>, executing <code>PGM=CBTRN03C</code> (per <code>jcl_facts.tier1_core.invocation</code>). Job-level attributes: <code>MSGCLASS=0</code>, <code>NOTIFY=&amp;SYSUID</code>, <code>JCLLIB ORDER=(AWS.M2.CARDDEMO.PROC)</code>. No step <code>PARM</code> is passed (<code>invocation.parm = null</code>) — the reporting date window is supplied through the <code>DATEPARM</code> dataset rather than a PARM string.</p>
+    <p>DD statements for STEP10R (per <code>jcl_facts.tier1_core.dd_mappings</code>):</p>
+    <table>
+      <thead>
+        <tr>
+          <th>DD</th>
+          <th>Dataset</th>
+          <th>DISP</th>
+          <th>Type</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>STEPLIB</td>
+          <td>AWS.M2.CARDDEMO.LOADLIB</td>
+          <td>SHR</td>
+          <td>Sequential</td>
+          <td>load library</td>
+        </tr>
+        <tr>
+          <td>TRANFILE</td>
+          <td>AWS.M2.CARDDEMO.TRANSACT.DALY(+1)</td>
+          <td>SHR</td>
+          <td>Sequential (GDG)</td>
+          <td>primary input, fed by STEP05R SORTOUT</td>
+        </tr>
+        <tr>
+          <td>CARDXREF</td>
+          <td>AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS</td>
+          <td>SHR</td>
+          <td>VSAM</td>
+          <td>card cross-reference lookup</td>
+        </tr>
+        <tr>
+          <td>TRANTYPE</td>
+          <td>AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS</td>
+          <td>SHR</td>
+          <td>VSAM</td>
+          <td>transaction-type lookup</td>
+        </tr>
+        <tr>
+          <td>TRANCATG</td>
+          <td>AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS</td>
+          <td>SHR</td>
+          <td>VSAM</td>
+          <td>transaction-category lookup</td>
+        </tr>
+        <tr>
+          <td>DATEPARM</td>
+          <td>AWS.M2.CARDDEMO.DATEPARM</td>
+          <td>SHR</td>
+          <td>Sequential</td>
+          <td>reporting date parameters</td>
+        </tr>
+        <tr>
+          <td>TRANREPT</td>
+          <td>AWS.M2.CARDDEMO.TRANREPT(+1)</td>
+          <td>NEW,CATLG,DELETE</td>
+          <td>Sequential (GDG)</td>
+          <td>report output; LRECL=133, RECFM=FB, SPACE=(CYL,(1,1),RLSE), UNIT=SYSDA</td>
+        </tr>
+        <tr>
+          <td>SYSOUT / SYSPRINT</td>
+          <td>(SYSOUT=*)</td>
+          <td>—</td>
+          <td>—</td>
+          <td>system output</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>The report output <code>TRANREPT(+1)</code> is a new generation-data-group dataset catalogued on normal completion and deleted on abnormal completion (<code>DISP=(NEW,CATLG,DELETE)</code>), with fixed-block 133-byte records — consistent with the 133-byte report record <code>FD-REPTFILE-REC</code> (L85).</p>
+    <hr />
+    <h2 id="s03-data-dictionary">s03 — Data Dictionary</h2>
+    <h3 id="file-section-records-byte-precise-layouts">File Section Records (byte-precise layouts)</h3>
+    <p>The following record layouts are transcribed <strong>verbatim</strong> from the deterministic spine <code>RECORD_BYTE_LAYOUT</code> block (OCCURS already expanded, USAGE packing already applied; offsets are 0-based within the 01-record). These are the authoritative byte layouts for the persisted / read-into records.</p>
+    <h4 id="tran-record-350-bytes-copybook-cvtra05y-read-area-for-transact-file">
+      <code>TRAN-RECORD</code> (350 bytes) — copybook CVTRA05Y, read area for <code>TRANSACT-FILE</code></h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>PIC</th>
+          <th>Offset</th>
+          <th>Bytes</th>
+          <th>Dir</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>TRAN-RECORD</code>
+          </td>
+          <td>
+            <code>—</code>
+          </td>
+          <td>0</td>
+          <td>350</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-ID</code>
+          </td>
+          <td>
+            <code>X(16)</code>
+          </td>
+          <td>0</td>
+          <td>16</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-TYPE-CD</code>
+          </td>
+          <td>
+            <code>X(02)</code>
+          </td>
+          <td>16</td>
+          <td>2</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-CAT-CD</code>
+          </td>
+          <td>
+            <code>9(04)</code>
+          </td>
+          <td>18</td>
+          <td>4</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-SOURCE</code>
+          </td>
+          <td>
+            <code>X(10)</code>
+          </td>
+          <td>22</td>
+          <td>10</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-DESC</code>
+          </td>
+          <td>
+            <code>X(100)</code>
+          </td>
+          <td>32</td>
+          <td>100</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-AMT</code>
+          </td>
+          <td>
+            <code>S9(09)V99</code>
+          </td>
+          <td>132</td>
+          <td>11</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-MERCHANT-ID</code>
+          </td>
+          <td>
+            <code>9(09)</code>
+          </td>
+          <td>143</td>
+          <td>9</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-MERCHANT-NAME</code>
+          </td>
+          <td>
+            <code>X(50)</code>
+          </td>
+          <td>152</td>
+          <td>50</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-MERCHANT-CITY</code>
+          </td>
+          <td>
+            <code>X(50)</code>
+          </td>
+          <td>202</td>
+          <td>50</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-MERCHANT-ZIP</code>
+          </td>
+          <td>
+            <code>X(10)</code>
+          </td>
+          <td>252</td>
+          <td>10</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-CARD-NUM</code>
+          </td>
+          <td>
+            <code>X(16)</code>
+          </td>
+          <td>262</td>
+          <td>16</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-ORIG-TS</code>
+          </td>
+          <td>
+            <code>X(26)</code>
+          </td>
+          <td>278</td>
+          <td>26</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-PROC-TS</code>
+          </td>
+          <td>
+            <code>X(26)</code>
+          </td>
+          <td>304</td>
+          <td>26</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>FILLER</code>
+          </td>
+          <td>
+            <code>X(20)</code>
+          </td>
+          <td>330</td>
+          <td>20</td>
+          <td>unused</td>
+        </tr>
+      </tbody>
+    </table>
+    <h4 id="card-xref-record-50-bytes-copybook-cvact03y-read-area-for-xref-file">
+      <code>CARD-XREF-RECORD</code> (50 bytes) — copybook CVACT03Y, read area for <code>XREF-FILE</code></h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>PIC</th>
+          <th>Offset</th>
+          <th>Bytes</th>
+          <th>Dir</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>CARD-XREF-RECORD</code>
+          </td>
+          <td>
+            <code>—</code>
+          </td>
+          <td>0</td>
+          <td>50</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>XREF-CARD-NUM</code>
+          </td>
+          <td>
+            <code>X(16)</code>
+          </td>
+          <td>0</td>
+          <td>16</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>XREF-CUST-ID</code>
+          </td>
+          <td>
+            <code>9(09)</code>
+          </td>
+          <td>16</td>
+          <td>9</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>XREF-ACCT-ID</code>
+          </td>
+          <td>
+            <code>9(11)</code>
+          </td>
+          <td>25</td>
+          <td>11</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>FILLER</code>
+          </td>
+          <td>
+            <code>X(14)</code>
+          </td>
+          <td>36</td>
+          <td>14</td>
+          <td>unused</td>
+        </tr>
+      </tbody>
+    </table>
+    <h4 id="tran-type-record-60-bytes-copybook-cvtra03y-read-area-for-trantype-file">
+      <code>TRAN-TYPE-RECORD</code> (60 bytes) — copybook CVTRA03Y, read area for <code>TRANTYPE-FILE</code></h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>PIC</th>
+          <th>Offset</th>
+          <th>Bytes</th>
+          <th>Dir</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>TRAN-TYPE-RECORD</code>
+          </td>
+          <td>
+            <code>—</code>
+          </td>
+          <td>0</td>
+          <td>60</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-TYPE</code>
+          </td>
+          <td>
+            <code>X(02)</code>
+          </td>
+          <td>0</td>
+          <td>2</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-TYPE-DESC</code>
+          </td>
+          <td>
+            <code>X(50)</code>
+          </td>
+          <td>2</td>
+          <td>50</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>FILLER</code>
+          </td>
+          <td>
+            <code>X(08)</code>
+          </td>
+          <td>52</td>
+          <td>8</td>
+          <td>unused</td>
+        </tr>
+      </tbody>
+    </table>
+    <h4 id="tran-cat-record-60-bytes-copybook-cvtra04y-read-area-for-trancatg-file">
+      <code>TRAN-CAT-RECORD</code> (60 bytes) — copybook CVTRA04Y, read area for <code>TRANCATG-FILE</code></h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>PIC</th>
+          <th>Offset</th>
+          <th>Bytes</th>
+          <th>Dir</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>TRAN-CAT-RECORD</code>
+          </td>
+          <td>
+            <code>—</code>
+          </td>
+          <td>0</td>
+          <td>60</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-CAT-KEY</code>
+          </td>
+          <td>
+            <code>—</code>
+          </td>
+          <td>0</td>
+          <td>6</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-TYPE-CD</code>
+          </td>
+          <td>
+            <code>X(02)</code>
+          </td>
+          <td>0</td>
+          <td>2</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-CAT-CD</code>
+          </td>
+          <td>
+            <code>9(04)</code>
+          </td>
+          <td>2</td>
+          <td>4</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRAN-CAT-TYPE-DESC</code>
+          </td>
+          <td>
+            <code>X(50)</code>
+          </td>
+          <td>6</td>
+          <td>50</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>FILLER</code>
+          </td>
+          <td>
+            <code>X(04)</code>
+          </td>
+          <td>56</td>
+          <td>4</td>
+          <td>unused</td>
+        </tr>
+      </tbody>
+    </table>
+    <h4 id="ws-dateparm-record-21-bytes-read-area-for-date-parms-file">
+      <code>WS-DATEPARM-RECORD</code> (21 bytes) — read area for <code>DATE-PARMS-FILE</code></h4>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>PIC</th>
+          <th>Offset</th>
+          <th>Bytes</th>
+          <th>Dir</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>WS-DATEPARM-RECORD</code>
+          </td>
+          <td>
+            <code>—</code>
+          </td>
+          <td>0</td>
+          <td>21</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>WS-START-DATE</code>
+          </td>
+          <td>
+            <code>X(10)</code>
+          </td>
+          <td>0</td>
+          <td>10</td>
+          <td>in</td>
+        </tr>
+        <tr>
+          <td>
+            <code>FILLER</code>
+          </td>
+          <td>
+            <code>X(01)</code>
+          </td>
+          <td>10</td>
+          <td>1</td>
+          <td>unused</td>
+        </tr>
+        <tr>
+          <td>
+            <code>WS-END-DATE</code>
+          </td>
+          <td>
+            <code>X(10)</code>
+          </td>
+          <td>11</td>
+          <td>10</td>
+          <td>in</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>The remaining FD record areas are fixed byte strings: <code>FD-REPTFILE-REC PIC X(133)</code> (L85, the report line) and <code>FD-DATEPARM-REC PIC X(80)</code> (L88). The VSAM key fields declared in FILE-CONTROL are <code>FD-XREF-CARD-NUM</code> (L36), <code>FD-TRAN-TYPE</code> (L42), and <code>FD-TRAN-CAT-KEY</code> (L48).</p>
+    <h3 id="working-storage-key-areas">Working-Storage Key Areas</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>01-level group</th>
+          <th>Role</th>
+          <th>Notable fields (L)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>WS-DATEPARM-RECORD</code>
+          </td>
+          <td>Reporting date window</td>
+          <td>
+            <code>WS-START-DATE</code>, <code>WS-END-DATE</code> (L254–L257)</td>
+        </tr>
+        <tr>
+          <td>
+            <code>WS-REPORT-VARS</code>
+          </td>
+          <td>Report state + accumulators</td>
+          <td>
+            <code>WS-FIRST-TIME</code> VALUE <code>'Y'</code>, <code>WS-LINE-COUNTER</code> COMP-3 VALUE 0, <code>WS-PAGE-SIZE</code> COMP-3 VALUE 20, <code>WS-PAGE-TOTAL</code> / <code>WS-ACCOUNT-TOTAL</code> / <code>WS-GRAND-TOTAL</code> S9(09)V99 VALUE 0, <code>WS-CURR-CARD-NUM</code> VALUE SPACES (L259–L269)</td>
+        </tr>
+        <tr>
+          <td>
+            <code>APPL-RESULT</code>
+          </td>
+          <td>I/O result code (S9(9) COMP)</td>
+          <td>88 <code>APPL-AOK</code> VALUE 0; 88 <code>APPL-EOF</code> VALUE 16 (L282–L284)</td>
+        </tr>
+        <tr>
+          <td>
+            <code>END-OF-FILE</code>
+          </td>
+          <td>Loop sentinel (X(01) VALUE <code>'N'</code>)</td>
+          <td>drives <code>PERFORM UNTIL</code> (L286)</td>
+        </tr>
+        <tr>
+          <td>
+            <code>IO-STATUS</code>, <code>IO-STATUS-04</code>, <code>TWO-BYTES-BINARY</code></td>
+          <td>File-status display formatting</td>
+          <td>used by <code>9910-DISPLAY-IO-STATUS</code> (L271–L280)</td>
+        </tr>
+        <tr>
+          <td>
+            <code>ABCODE</code>, <code>TIMING</code></td>
+          <td>Abend parameters (S9(9) BINARY)</td>
+          <td>passed to <code>CEE3ABD</code> (L287–L288)</td>
+        </tr>
+        <tr>
+          <td>Report line records</td>
+          <td>Report images</td>
+          <td>
+            <code>REPORT-NAME-HEADER</code>, <code>TRANSACTION-DETAIL-REPORT</code>, <code>TRANSACTION-HEADER-1</code>, <code>TRANSACTION-HEADER-2</code>, <code>REPORT-PAGE-TOTALS</code>, <code>REPORT-ACCOUNT-TOTALS</code>, <code>REPORT-GRAND-TOTALS</code> (L175–L237)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Six file-status two-byte groups back the six files: <code>TRANFILE-STATUS</code>, <code>CARDXREF-STATUS</code>, <code>TRANTYPE-STATUS</code>, <code>TRANCATG-STATUS</code>, <code>TRANREPT-STATUS</code>, <code>DATEPARM-STATUS</code> (per FILE-CONTROL <code>FILE STATUS IS</code> clauses, L31–L57; group definitions L116–L252).</p>
+    <h3 id="business-limits-numeric-value-defaulted-fields">Business Limits (numeric / VALUE-defaulted fields)</h3>
+    <ul>
+      <li>
+        <strong>Page size</strong> — <code>WS-PAGE-SIZE PIC 9(03) COMP-3 VALUE 20</code> (L263–L264). The page-break test fires when <code>WS-LINE-COUNTER</code> is an exact multiple of this value (see s05 / s12).</li>
+      <li>
+        <strong>Accumulators</strong> — <code>WS-PAGE-TOTAL</code>, <code>WS-ACCOUNT-TOTAL</code>, <code>WS-GRAND-TOTAL</code> are <code>PIC S9(09)V99 VALUE 0</code> (L266–L268); each holds a signed 9-digit-plus-2-decimal running total.</li>
+      <li>
+        <strong>Line counter</strong> — <code>WS-LINE-COUNTER PIC 9(09) COMP-3 VALUE 0</code> (L261–L262).</li>
+      <li>
+        <strong>Result flags</strong> — <code>APPL-RESULT</code> carries the discrete result codes checked via its 88-levels: <code>APPL-AOK</code> when the field equals <code>'0'</code>, <code>APPL-EOF</code> when it equals <code>'16'</code> (verbatim VALUE enumeration per <code>data_division.working_storage.fields[].value_literals</code>, L282–L284).</li>
+    </ul>
+    <h3 id="parameter-record-batch-parm">Parameter Record (batch PARM)</h3>
+    <p>No JCL <code>PARM</code> string is supplied to STEP10R (<code>jcl_facts.tier1_core.invocation.parm = null</code>). Runtime parameterization is instead by dataset: <code>DATE-PARMS-FILE</code> (DD <code>DATEPARM</code>) is read into <code>WS-DATEPARM-RECORD</code>, populating <code>WS-START-DATE</code> and <code>WS-END-DATE</code> (the 10-byte start date, a 1-byte filler, and the 10-byte end date; L254–L257, read at L353).</p>
+    <hr />
+    <h2 id="s04-hierarchical-structure-map">s04 — Hierarchical Structure Map</h2>
+    <h3 id="paragraph-inventory-26-paragraphs">Paragraph Inventory (26 paragraphs)</h3>
+    <p>Total: <strong>26 paragraphs</strong> (per STB <code>procedure_division.paragraphs.length</code>). Lines are expanded-source coordinates; end lines are source-derived <em>(source-derived — STB extraction gap: paragraph end line; not in unified STB is not the case here — end_line IS carried at <code>procedure_division.paragraphs[].end_line</code>)</em>.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Paragraph</th>
+          <th>Lines</th>
+          <th>Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <em>(unnamed PROCEDURE DIVISION driver)</em>
+          </td>
+          <td>L291–L349</td>
+          <td>Main sequence: opens, date read, <code>PERFORM UNTIL</code> loop, closes, GOBACK</td>
+        </tr>
+        <tr>
+          <td>
+            <code>0000-TRANFILE-OPEN</code>
+          </td>
+          <td>L508–L525</td>
+          <td>OPEN INPUT <code>TRANSACT-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>0100-REPTFILE-OPEN</code>
+          </td>
+          <td>L526–L543</td>
+          <td>OPEN OUTPUT <code>REPORT-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>0200-CARDXREF-OPEN</code>
+          </td>
+          <td>L544–L561</td>
+          <td>OPEN INPUT <code>XREF-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>0300-TRANTYPE-OPEN</code>
+          </td>
+          <td>L562–L579</td>
+          <td>OPEN INPUT <code>TRANTYPE-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>0400-TRANCATG-OPEN</code>
+          </td>
+          <td>L580–L597</td>
+          <td>OPEN INPUT <code>TRANCATG-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>0500-DATEPARM-OPEN</code>
+          </td>
+          <td>L598–L615</td>
+          <td>OPEN INPUT <code>DATE-PARMS-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>0550-DATEPARM-READ</code>
+          </td>
+          <td>L352–L379</td>
+          <td>READ date parameters; set EOF or abend</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1000-TRANFILE-GET-NEXT</code>
+          </td>
+          <td>L380–L405</td>
+          <td>READ next transaction; classify status</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1100-WRITE-TRANSACTION-REPORT</code>
+          </td>
+          <td>L406–L424</td>
+          <td>First-time headers, page break, add to totals, write detail</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1110-WRITE-PAGE-TOTALS</code>
+          </td>
+          <td>L425–L437</td>
+          <td>Emit page subtotal; roll page→grand; reset page total</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1120-WRITE-ACCOUNT-TOTALS</code>
+          </td>
+          <td>L438–L449</td>
+          <td>Emit per-card account subtotal; reset account total</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1110-WRITE-GRAND-TOTALS</code>
+          </td>
+          <td>L450–L455</td>
+          <td>Emit grand total</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1120-WRITE-HEADERS</code>
+          </td>
+          <td>L456–L474</td>
+          <td>Emit report name, blank, column headers, rule line</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1111-WRITE-REPORT-REC</code>
+          </td>
+          <td>L475–L492</td>
+          <td>WRITE one report record; check status; abend on error</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1120-WRITE-DETAIL</code>
+          </td>
+          <td>L493–L507</td>
+          <td>Build and write one transaction detail line</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1500-A-LOOKUP-XREF</code>
+          </td>
+          <td>L616–L625</td>
+          <td>RANDOM read <code>XREF-FILE</code> by card number</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1500-B-LOOKUP-TRANTYPE</code>
+          </td>
+          <td>L626–L635</td>
+          <td>RANDOM read <code>TRANTYPE-FILE</code> by type code</td>
+        </tr>
+        <tr>
+          <td>
+            <code>1500-C-LOOKUP-TRANCATG</code>
+          </td>
+          <td>L636–L645</td>
+          <td>RANDOM read <code>TRANCATG-FILE</code> by type+category key</td>
+        </tr>
+        <tr>
+          <td>
+            <code>9000-TRANFILE-CLOSE</code>
+          </td>
+          <td>L646–L663</td>
+          <td>CLOSE <code>TRANSACT-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9100-REPTFILE-CLOSE</code>
+          </td>
+          <td>L664–L682</td>
+          <td>CLOSE <code>REPORT-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9200-CARDXREF-CLOSE</code>
+          </td>
+          <td>L683–L700</td>
+          <td>CLOSE <code>XREF-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9300-TRANTYPE-CLOSE</code>
+          </td>
+          <td>L701–L718</td>
+          <td>CLOSE <code>TRANTYPE-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9400-TRANCATG-CLOSE</code>
+          </td>
+          <td>L719–L736</td>
+          <td>CLOSE <code>TRANCATG-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9500-DATEPARM-CLOSE</code>
+          </td>
+          <td>L737–L757</td>
+          <td>CLOSE <code>DATE-PARMS-FILE</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9999-ABEND-PROGRAM</code>
+          </td>
+          <td>L758–L764</td>
+          <td>DISPLAY, set abend code, CALL <code>CEE3ABD</code></td>
+        </tr>
+        <tr>
+          <td>
+            <code>9910-DISPLAY-IO-STATUS</code>
+          </td>
+          <td>L765–L781</td>
+          <td>Format and DISPLAY file status</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 id="structure-chart-perform-hierarchy">Structure Chart (PERFORM hierarchy)</h3>
+    <pre>
+      <code>PROCEDURE DIVISION (L291-L349)
+├── 0000-TRANFILE-OPEN
+├── 0100-REPTFILE-OPEN
+├── 0200-CARDXREF-OPEN
+├── 0300-TRANTYPE-OPEN
+├── 0400-TRANCATG-OPEN
+├── 0500-DATEPARM-OPEN
+├── 0550-DATEPARM-READ
+│   └── 9910-DISPLAY-IO-STATUS ──► 9999-ABEND-PROGRAM ──► CALL CEE3ABD
+├── PERFORM UNTIL END-OF-FILE = 'Y' (L302-L338)
+│   ├── 1000-TRANFILE-GET-NEXT
+│   ├── 1120-WRITE-ACCOUNT-TOTALS  (on card control break, WS-FIRST-TIME='N')
+│   │   └── 1111-WRITE-REPORT-REC
+│   ├── 1500-A-LOOKUP-XREF
+│   ├── 1500-B-LOOKUP-TRANTYPE
+│   ├── 1500-C-LOOKUP-TRANCATG
+│   ├── 1100-WRITE-TRANSACTION-REPORT      (per-record path)
+│   │   ├── 1120-WRITE-HEADERS ──► 1111-WRITE-REPORT-REC
+│   │   ├── 1110-WRITE-PAGE-TOTALS ──► 1111-WRITE-REPORT-REC
+│   │   └── 1120-WRITE-DETAIL ──► 1111-WRITE-REPORT-REC
+│   ├── 1110-WRITE-PAGE-TOTALS             (EOF close-out path)
+│   └── 1110-WRITE-GRAND-TOTALS            (EOF close-out path)
+├── 9000-TRANFILE-CLOSE
+├── 9100-REPTFILE-CLOSE
+├── 9200-CARDXREF-CLOSE
+├── 9300-TRANTYPE-CLOSE
+├── 9400-TRANCATG-CLOSE
+└── 9500-DATEPARM-CLOSE
+</code>
+    </pre>
+    <p>Every I/O and write routine reaches <code>9910-DISPLAY-IO-STATUS</code> and <code>9999-ABEND-PROGRAM</code> on an error branch; those two edges are elided from the tree above for readability and detailed in s08.</p>
+    <hr />
+    <h2 id="s05-control-flow-logic">s05 — Control Flow Logic</h2>
+    <h3 id="main-logic-walkthrough">Main Logic Walkthrough</h3>
+    <p>The driver (L291–L349) runs a fixed open sequence, reads the date parameters once, then enters the single read loop and finally closes all files:</p>
+    <ol>
+      <li>Six <code>OPEN</code> paragraphs run in order (<code>0000-TRANFILE-OPEN</code> … <code>0500-DATEPARM-OPEN</code>, L293–L298), each validating its file status and abending on failure.</li>
+      <li>
+        <code>0550-DATEPARM-READ</code> (L300) reads <code>DATE-PARMS-FILE</code> into <code>WS-DATEPARM-RECORD</code>, sets <code>APPL-RESULT</code> from the status via an EVALUATE, and either displays the reporting window (<code>APPL-AOK</code>), sets <code>END-OF-FILE='Y'</code> (<code>APPL-EOF</code>, empty parameter file), or abends (other status).</li>
+      <li>The <strong>primary read loop</strong><code>PERFORM UNTIL END-OF-FILE = 'Y'</code> (L302–L338) is the one loop construct in the program (per spine <code>CONTROL_STRUCTURE_COUNTS</code>: PERFORM UNTIL loops: 1 at L302). Per iteration, guarded by <code>IF END-OF-FILE = 'N'</code> (L303):
+<ul><li><code>1000-TRANFILE-GET-NEXT</code> (L304) reads the next transaction into <code>TRAN-RECORD</code>.</li><li>A <strong>date-range gate</strong> (L305–L310): <code>IF TRAN-PROC-TS (1:10) &gt;= WS-START-DATE AND TRAN-PROC-TS (1:10) &lt;= WS-END-DATE</code> → <code>CONTINUE</code>; <code>ELSE</code> → <code>NEXT SENTENCE</code>. (See the NEXT SENTENCE analysis below — this branch does <strong>not</strong> simply skip the record.)</li><li>A second <code>IF END-OF-FILE = 'N'</code> (L311) splits the <strong>per-record path</strong> (<code>then</code>) from the <strong>EOF close-out path</strong> (<code>else</code>, L329):
+<ul><li><strong>Per-record path</strong> (L311–L328): <code>DISPLAY TRAN-RECORD</code>; on a card-number control break (<code>WS-CURR-CARD-NUM NOT= TRAN-CARD-NUM</code>, L313) and not the first record (<code>WS-FIRST-TIME = 'N'</code>, L314), <code>PERFORM 1120-WRITE-ACCOUNT-TOTALS</code> (L315); then set the current card, perform the three lookups (<code>1500-A-LOOKUP-XREF</code>, <code>1500-B-LOOKUP-TRANTYPE</code>, <code>1500-C-LOOKUP-TRANCATG</code>), and <code>PERFORM 1100-WRITE-TRANSACTION-REPORT</code> (L328).</li><li><strong>EOF close-out path</strong> (L329–L336): <code>ADD TRAN-AMT TO WS-PAGE-TOTAL WS-ACCOUNT-TOTAL</code> (L332), then <code>PERFORM 1110-WRITE-PAGE-TOTALS</code> and <code>PERFORM 1110-WRITE-GRAND-TOTALS</code>.</li></ul></li></ul></li>
+      <li>The six <code>CLOSE</code> paragraphs run (L340–L345) and the program <code>GOBACK</code>s (L349).</li>
+    </ol>
+    <p>Per the deterministic <code>CLOSEOUT_BRANCH_PERFORMS</code> resolution of the L311 branch: the <code>then</code> (per-record) branch performs <code>1120-WRITE-ACCOUNT-TOTALS</code>, <code>1500-A-LOOKUP-XREF</code>, <code>1500-B-LOOKUP-TRANTYPE</code>, <code>1500-C-LOOKUP-TRANCATG</code>, and <code>1100-WRITE-TRANSACTION-REPORT</code>; the <code>else</code> (EOF close-out) branch performs <strong>only</strong><code>1110-WRITE-PAGE-TOTALS</code> and <code>1110-WRITE-GRAND-TOTALS</code>. The account-total emitter is not on the close-out path — see the final-group omission defect below.</p>
+    <h3 id="next-sentence-control-flow-l309-effect_classexit_loop-danger_levelhigh">
+      <code>NEXT SENTENCE</code> control flow (L309 — <code>effect_class=exit_loop</code>, <code>danger_level=high</code>)</h3>
+    <p>
+      <strong>
+        <code>NEXT SENTENCE</code> (L309) exits the surrounding <code>PERFORM UNTIL</code> loop.</strong> Per STB <code>procedure_division.control_flow.next_sentence_jumps[]</code>, this occurrence is classified <code>effect_class=exit_loop</code>, <code>danger_level=high</code>, with <code>target_line=338</code>. <code>NEXT SENTENCE</code> transfers control to the statement following the <em>next period</em>, which is the period on <code>END-PERFORM.</code> at L338 — so it jumps <strong>past the entire read loop</strong>, not to the next statement inside it. It is <strong>not</strong> equivalent to <code>CONTINUE</code>: maintainers refactoring this code must not substitute <code>CONTINUE</code>, which would fall through to the L311 <code>IF</code> inside the loop body instead.</p>
+    <ul>
+      <li>
+        <strong>Literal effect.</strong> When the date-range test is false, control leaves the loop entirely and proceeds to the file-close sequence (L340).</li>
+      <li>
+        <strong>Operational context.</strong> In production this branch is effectively unreached because the upstream SORT step (STEP05R) already filtered the TRANFILE input to the parameter date range (a DFSORT INCLUDE COND on the processing-date field, per <code>jcl_facts.tier1_core.sort_specifications</code>). Every record delivered is in range, so the <code>CONTINUE</code> arm is taken. The <code>NEXT SENTENCE</code> arm is thus operationally-safe-but-technically-misleading dead code under the standard job stream — but it is a live control-flow fact the maintainer's model needs, because outside that job stream (or with a mis-set parameter) the first out-of-range record would terminate the report prematurely.</li>
+    </ul>
+    <h3 id="boundary-and-edge-case-coverage">Boundary and Edge-Case Coverage</h3>
+    <ul>
+      <li>
+        <strong>Empty input.</strong> If the daily transaction file is <strong>empty</strong>, the first <code>PERFORM 1000-TRANFILE-GET-NEXT</code> returns AT END: <code>TRANFILE-STATUS='10'</code> → <code>APPL-EOF</code> → <code>MOVE 'Y' TO END-OF-FILE</code> (L396). Because <code>READ ... INTO</code> does not populate the receiving area on AT END, <code>TRAN-RECORD</code> (hence <code>TRAN-PROC-TS</code>) still holds its uninitialized value (SPACES/LOW-VALUES). The date-range test (L305) is therefore false, so the <code>ELSE</code> arm takes <code>NEXT SENTENCE</code> (L309), which jumps <strong>past <code>END-PERFORM.</code> (L338)</strong>, exiting the loop. The subsequent <code>IF END-OF-FILE = 'N'</code> (L311) does <strong>not</strong> execute, so <strong>no page totals, no grand total, and no detail lines are written</strong> — the report file receives zero records and the loop body completes zero full iterations. The program falls straight through to the close sequence.</li>
+      <li>
+        <strong>Single record.</strong> With exactly <strong>one</strong> in-range record: iteration 1 reads it (status <code>'00'</code>), passes the date gate (<code>CONTINUE</code>), takes the per-record path (L311 <code>then</code>); <code>WS-CURR-CARD-NUM</code> (SPACES) differs from the card number but <code>WS-FIRST-TIME='Y'</code> suppresses the account-total call, so headers are emitted on the first <code>1100-WRITE-TRANSACTION-REPORT</code> (L407–L412) and one detail line is written. Iteration 2's <code>1000-TRANFILE-GET-NEXT</code> hits AT END (<code>END-OF-FILE='Y'</code>); <code>TRAN-PROC-TS</code> still holds record 1 (in range) so the date gate takes <code>CONTINUE</code>, and the L311 <code>IF</code> now takes the <code>else</code> close-out, writing the page total and grand total. Note two consequences for the single-record case: the one card's <strong>account subtotal is never written</strong> (final-group omission, below) and its amount is <strong>added to the page/account totals twice</strong> (double-write, below).</li>
+      <li>
+        <strong>Termination signal.</strong> The loop terminates when <code>END-OF-FILE = 'Y'</code> (the <code>PERFORM UNTIL</code> condition at L302). The sentinel <code>END-OF-FILE</code> (<code>PIC X(01) VALUE 'N'</code>, L286) is set to <code>'Y'</code> only inside <code>1000-TRANFILE-GET-NEXT</code> when the read returns status <code>'10'</code> (<code>APPL-EOF</code>, VALUE 16) → <code>MOVE 'Y' TO END-OF-FILE</code> (L396), and inside <code>0550-DATEPARM-READ</code> when the parameter file is empty (L368). The inner <code>IF END-OF-FILE = 'N'</code> guards (L303, L311) prevent processing a record on the terminating iteration.</li>
+      <li>
+        <strong>Counter / array bounds.</strong> There are <strong>no fixed-size <code>OCCURS</code> arrays in the I/O path</strong> (per <code>data_division.working_storage.fields[]</code> — no OCCURS in the transaction/report records); bound-overflow is not applicable. The only running counter, <code>WS-LINE-COUNTER</code> (<code>PIC 9(09) COMP-3</code>), is used modulo <code>WS-PAGE-SIZE</code> for pagination, not as an array index.</li>
+    </ul>
+    <h3 id="data-operations">Data Operations</h3>
+    <p>Per-record data movement is dominated by <code>MOVE</code> (per STB <code>statements.by_verb.MOVE = 97</code>), assembling the detail line in <code>1120-WRITE-DETAIL</code> (L494–L503): <code>INITIALIZE TRANSACTION-DETAIL-REPORT</code>, then MOVEs of <code>TRAN-ID</code>, <code>XREF-ACCT-ID</code>, <code>TRAN-TYPE-CD</code>, <code>TRAN-TYPE-DESC</code>, <code>TRAN-CAT-CD</code>, <code>TRAN-CAT-TYPE-DESC</code>, <code>TRAN-SOURCE</code>, and <code>TRAN-AMT</code> into the corresponding <code>TRAN-REPORT-*</code> fields. Arithmetic is additive only (<code>statements.by_verb.ADD = 16</code>, <code>SUBTRACT = 2</code>; <strong>no <code>COMPUTE</code></strong> per <code>absence_facts</code><code>no_compute</code>): amount roll-ups (<code>ADD TRAN-AMT TO WS-PAGE-TOTAL WS-ACCOUNT-TOTAL</code>, L332/L419; <code>ADD WS-PAGE-TOTAL TO WS-GRAND-TOTAL</code>, L429) and line-counter increments (<code>ADD 1 TO WS-LINE-COUNTER</code>). The two <code>SUBTRACT</code>s are the close-routine result-code resets (<code>SUBTRACT APPL-RESULT FROM APPL-RESULT</code>, L650/L668). No <code>STRING</code>, <code>UNSTRING</code>, or <code>INSPECT</code> operations are present (<code>absence_facts</code><code>no_string_inspect</code>).</p>
+    <h3 id="loop-termination">Loop Termination</h3>
+    <p>The lone <code>PERFORM UNTIL END-OF-FILE = 'Y'</code> (L302) is the primary and only loop (per <code>procedure_division.control_flow.loop_constructs[]</code>). Its exit is driven solely by the <code>END-OF-FILE</code> sentinel as described under <em>Termination signal</em> above; there is no counter-bounded or <code>PERFORM VARYING</code> loop in the program.</p>
+    <h3 id="control-breaks">Control Breaks</h3>
+    <p>The program performs a <strong>single-level control break on card number</strong>. The break field is <code>TRAN-CARD-NUM</code> compared against the retained <code>WS-CURR-CARD-NUM</code> (L313). On a change of card (and once past the first record, <code>WS-FIRST-TIME='N'</code>), <code>1120-WRITE-ACCOUNT-TOTALS</code> emits the prior card's account subtotal (<code>REPT-ACCOUNT-TOTAL</code>) and resets <code>WS-ACCOUNT-TOTAL</code> to zero (L439–L442). The input arriving card-sorted (upstream SORT on <code>TRAN-CARD-NUM,A</code>) is what makes this single-pass control break correct.</p>
+    <h3 id="operational-behavior-semantic-summary">Operational Behavior (semantic summary)</h3>
+    <p>CBTRN03C is a straightforward sequential report writer with random-access enrichment: one input driver loop, three keyed lookups per transaction, and a three-tier total roll-up (page → account → grand). All error handling is by explicit file-status checks that funnel to a hard abend (s08). Cyclomatic complexity is <strong>44</strong> (McCabe, per STB <code>metrics.cyclomatic_complexity</code>), concentrated in the repetitive per-file status-check/abend blocks rather than in the report logic. Perform nesting depth is 2 (<code>metrics.perform_nesting_depth</code>).</p>
+    <hr />
+    <h2 id="s06-integrated-diagrams">s06 — Integrated Diagrams</h2>
+    <h3 id="file-io-data-flow-transcribed-verbatim-from-spine-data_flow">File I/O Data Flow (transcribed verbatim from spine <code>DATA_FLOW</code>)</h3>
+    <p>
+      <strong>FILE ROLE COUNTS (by data direction): 6 files — 5 INPUT (read), 1 OUTPUT (written).</strong>
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>File (FD)</th>
+          <th>Ops</th>
+          <th>Paragraph(s)</th>
+          <th>Record</th>
+          <th>Direction</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>DATE-PARMS-FILE</td>
+          <td>OPEN READ CLOSE</td>
+          <td>0500-DATEPARM-OPEN, 0550-DATEPARM-READ, 9500-DATEPARM-CLOSE</td>
+          <td>WS-DATEPARM-RECORD</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>TRANSACT-FILE</td>
+          <td>OPEN READ CLOSE</td>
+          <td>0000-TRANFILE-OPEN, 1000-TRANFILE-GET-NEXT, 9000-TRANFILE-CLOSE</td>
+          <td>TRAN-RECORD</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>XREF-FILE</td>
+          <td>OPEN READ CLOSE</td>
+          <td>0200-CARDXREF-OPEN, 1500-A-LOOKUP-XREF, 9200-CARDXREF-CLOSE</td>
+          <td>CARD-XREF-RECORD</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>TRANTYPE-FILE</td>
+          <td>OPEN READ CLOSE</td>
+          <td>0300-TRANTYPE-OPEN, 1500-B-LOOKUP-TRANTYPE, 9300-TRANTYPE-CLOSE</td>
+          <td>TRAN-TYPE-RECORD</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>TRANCATG-FILE</td>
+          <td>OPEN READ CLOSE</td>
+          <td>0400-TRANCATG-OPEN, 1500-C-LOOKUP-TRANCATG, 9400-TRANCATG-CLOSE</td>
+          <td>TRAN-CAT-RECORD</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>REPORT-FILE</td>
+          <td>OPEN WRITE CLOSE</td>
+          <td>0100-REPTFILE-OPEN, 1111-WRITE-REPORT-REC, 9100-REPTFILE-CLOSE</td>
+          <td>FD-REPTFILE-REC</td>
+          <td>output</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Supplementary ASCII view (agrees with the table above; paragraph nodes shown in brackets):</p>
+    <pre>
+      <code>DATE-PARMS-FILE ─► [0550-DATEPARM-READ] ─► WS-DATEPARM-RECORD ─┐
+TRANSACT-FILE ──► [1000-TRANFILE-GET-NEXT] ─► TRAN-RECORD ─────┤
+XREF-FILE ──────► [1500-A-LOOKUP-XREF] ─► CARD-XREF-RECORD ────┤
+TRANTYPE-FILE ──► [1500-B-LOOKUP-TRANTYPE] ─► TRAN-TYPE-RECORD ┼─► [1100/1120 report build] ─► FD-REPTFILE-REC ─► REPORT-FILE
+TRANCATG-FILE ──► [1500-C-LOOKUP-TRANCATG] ─► TRAN-CAT-RECORD ─┘
+</code>
+    </pre>
+    <p>
+      <em>(Per project diagram rules, no Mermaid/PlantUML markup is used; text-based diagrams render in all output media.)</em>
+    </p>
+    <hr />
+    <h2 id="s07-external-dependencies">s07 — External Dependencies</h2>
+    <h3 id="external-calls">External Calls</h3>
+    <p>The program issues exactly one <code>CALL</code> (per <code>statements.by_verb.CALL = 1</code>): <code>CALL 'CEE3ABD' USING ABCODE, TIMING</code> in <code>9999-ABEND-PROGRAM</code> (L762, per spine <code>XCORP_call_sites</code> and <code>metrics.static_vs_dynamic</code> — static). <code>CEE3ABD</code> is the Language Environment callable service that forces an abnormal task termination; <code>ABCODE</code> is set to 999 and <code>TIMING</code> to 0 before the call (L760–L761). There are <strong>no calls to application subprograms</strong> (<code>absence_facts</code><code>no_app_calls</code>) and <strong>no <code>ON EXCEPTION</code>/<code>ON OVERFLOW</code> handling</strong> on the CALL (<code>absence_facts</code><code>no_on_exception</code>).</p>
+    <h3 id="copybook-references">Copybook References</h3>
+    <p>The program inlines <strong>5 copybooks</strong> (per <code>data_division.copybooks.length</code>):</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Copybook</th>
+          <th>Provides</th>
+          <th>Consumers (blast radius)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>CVTRA05Y</code>
+          </td>
+          <td>
+            <code>TRAN-RECORD</code> (350-byte transaction)</td>
+          <td>9 consumers</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVACT03Y</code>
+          </td>
+          <td>
+            <code>CARD-XREF-RECORD</code> (50-byte card xref)</td>
+          <td>12 consumers</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVTRA03Y</code>
+          </td>
+          <td>
+            <code>TRAN-TYPE-RECORD</code> (60-byte tran type)</td>
+          <td>1 consumer</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVTRA04Y</code>
+          </td>
+          <td>
+            <code>TRAN-CAT-RECORD</code> (60-byte tran category)</td>
+          <td>1 consumer</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVTRA07Y</code>
+          </td>
+          <td>Report line records (name header, detail, totals)</td>
+          <td>1 consumer</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Consumer counts are the exact values from spine <code>COPYBOOK_CONSUMERS</code> / <code>cross_corpus.copybook_consumers</code>. <code>CVACT03Y</code> (12 consumers) and <code>CVTRA05Y</code> (9 consumers) are the widely-shared shared-record copybooks; the remaining three are used only by CBTRN03C in this corpus.</p>
+    <hr />
+    <h2 id="s08-error-and-exception-handling">s08 — Error and Exception Handling</h2>
+    <h3 id="file-status-checks">File-Status Checks</h3>
+    <p>Every file operation is followed by an explicit status check against <code>'00'</code>, mapping the result into <code>APPL-RESULT</code> and then testing the 88-condition <code>APPL-AOK</code>. The pattern (open example, <code>0000-TRANFILE-OPEN</code>, L511–L523): <code>IF TRANFILE-STATUS = '00'</code> → <code>MOVE 0 TO APPL-RESULT</code><code>ELSE</code><code>MOVE 12 TO APPL-RESULT</code>; then <code>IF APPL-AOK CONTINUE ELSE</code> display an error, move the status to <code>IO-STATUS</code>, <code>PERFORM 9910-DISPLAY-IO-STATUS</code>, and <code>PERFORM 9999-ABEND-PROGRAM</code>. The two reads that can legitimately hit end-of-file (<code>0550-DATEPARM-READ</code> L354–L361 and <code>1000-TRANFILE-GET-NEXT</code> L383–L390) use an <code>EVALUATE</code> on the status instead: <code>WHEN '00'</code> → 0, <code>WHEN '10'</code> → 16 (<code>APPL-EOF</code>, sets <code>END-OF-FILE='Y'</code> rather than abending), <code>WHEN OTHER</code> → 12 (abend). The three keyed lookups (<code>1500-A/B/C</code>) use <code>READ ... INVALID KEY</code> clauses that display the offending key, set <code>IO-STATUS=23</code>, and abend (L618–L642).</p>
+    <p>Per spine <code>COND_SET_SITES</code>, the two checked 88-conditions are activated by MOVEs into <code>APPL-RESULT</code>: <code>APPL-AOK</code> via <code>MOVE 0 TO APPL-RESULT</code>, <code>APPL-EOF</code> via <code>MOVE 16 TO APPL-RESULT</code>. Error disposition here is <strong>not uniform</strong>: most I/O errors route to <code>9999-ABEND-PROGRAM</code>, but the end-of-file status (<code>'10'</code>) on the two sequential reads is handled by setting the loop sentinel and continuing, not by abending.</p>
+    <h3 id="abend-codes">Abend Codes</h3>
+    <p>
+      <code>9999-ABEND-PROGRAM</code> (L758–L764) is the single hard-failure path: <code>DISPLAY 'ABENDING PROGRAM'</code>, <code>MOVE 0 TO TIMING</code>, <code>MOVE 999 TO ABCODE</code>, <code>CALL 'CEE3ABD' USING ABCODE, TIMING</code>. It is invoked via <code>PERFORM</code> from <strong>18 call sites</strong> (cite verbatim, per spine <code>ABEND_CALL_SITES</code>): the six OPENs, the six CLOSEs, the two sequential-read <code>WHEN OTHER</code> branches, the report-write error branch (<code>1111-WRITE-REPORT-REC</code>), and the three lookup <code>INVALID KEY</code> branches. On abend, the report GDG (<code>TRANREPT(+1)</code>) is deleted per its <code>DISP=(...,DELETE)</code>.</p>
+    <p>
+      <code>9910-DISPLAY-IO-STATUS</code> (L765–L781) formats the two-byte file status for display, handling both the non-numeric/<code>'9'</code>-prefixed VSAM-return case (via <code>TWO-BYTES-BINARY</code>/<code>IO-STATUS-04</code>) and the ordinary numeric case, emitting <code>'FILE STATUS IS: NNNN'</code>.</p>
+    <p>The specific DISPLAY diagnostic strings preceding each abend (e.g. <code>'ERROR OPENING TRANFILE'</code> at L519, <code>'ERROR READING TRANSACTION FILE'</code> at L398, <code>'ERROR WRITING REPTFILE'</code> at L486, <code>'INVALID CARD NUMBER : '</code> at L619) are present in source but are not carried in the unified STB's <code>error_messages[]</code> array (which is empty for this program) <em>(source-derived — STB extraction gap: DISPLAY diagnostic text; not in unified STB)</em>.</p>
+    <h3 id="io-steps-sourceharvest-order-not-execution-order">I/O Steps (source/harvest order — NOT execution order)</h3>
+    <p>The following I/O events are listed in <strong>source/harvest order</strong> (each at its verb's paragraph-definition line), <strong>not</strong> execution order — the I/O paragraphs are <code>PERFORM</code>ed out of physical position (the OPENs run first at runtime though they sit physically late). Per spine <code>IO_EVENTS</code> (18 events):</p>
+    <p>
+      <code>READ DATE-PARMS-FILE INTO WS-DATEPARM-RECORD</code> (L353) · <code>READ TRANSACT-FILE INTO TRAN-RECORD</code> (L381) · <code>WRITE FD-REPTFILE-REC</code> (L477) · <code>OPEN TRANSACT-FILE</code> (L510) · <code>OPEN REPORT-FILE</code> (L528) · <code>OPEN XREF-FILE</code> (L546) · <code>OPEN TRANTYPE-FILE</code> (L564) · <code>OPEN TRANCATG-FILE</code> (L582) · <code>OPEN DATE-PARMS-FILE</code> (L600) · <code>READ XREF-FILE INTO CARD-XREF-RECORD</code> (L617) · <code>READ TRANTYPE-FILE INTO TRAN-TYPE-RECORD</code> (L627) · <code>READ TRANCATG-FILE INTO TRAN-CAT-RECORD</code> (L637) · <code>CLOSE TRANSACT-FILE</code> (L648) · <code>CLOSE REPORT-FILE</code> (L666) · <code>CLOSE XREF-FILE</code> (L685) · <code>CLOSE TRANTYPE-FILE</code> (L703) · <code>CLOSE TRANCATG-FILE</code> (L721) · <code>CLOSE DATE-PARMS-FILE</code> (L739).</p>
+    <h3 id="file-closure">File Closure</h3>
+    <p>All six files are explicitly closed before <code>GOBACK</code> (per <code>statements.by_verb.CLOSE = 6</code>):</p>
+    <table>
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Close paragraph</th>
+          <th>Status var checked</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>TRANSACT-FILE</code>
+          </td>
+          <td>
+            <code>9000-TRANFILE-CLOSE</code> (L648)</td>
+          <td>
+            <code>TRANFILE-STATUS</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>REPORT-FILE</code>
+          </td>
+          <td>
+            <code>9100-REPTFILE-CLOSE</code> (L666)</td>
+          <td>
+            <code>TRANREPT-STATUS</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>XREF-FILE</code>
+          </td>
+          <td>
+            <code>9200-CARDXREF-CLOSE</code> (L685)</td>
+          <td>
+            <code>CARDXREF-STATUS</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRANTYPE-FILE</code>
+          </td>
+          <td>
+            <code>9300-TRANTYPE-CLOSE</code> (L703)</td>
+          <td>
+            <code>TRANTYPE-STATUS</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>TRANCATG-FILE</code>
+          </td>
+          <td>
+            <code>9400-TRANCATG-CLOSE</code> (L721)</td>
+          <td>
+            <code>TRANCATG-STATUS</code>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <code>DATE-PARMS-FILE</code>
+          </td>
+          <td>
+            <code>9500-DATEPARM-CLOSE</code> (L739)</td>
+          <td>
+            <code>DATEPARM-STATUS</code>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Each close checks its status and abends on failure. The two sequential-file closes (<code>9000</code>, <code>9100</code>) reset the result code via <code>ADD 8 TO ZERO GIVING APPL-RESULT</code> then <code>SUBTRACT APPL-RESULT FROM APPL-RESULT</code> on success (L647–L650, L665–L668); the four VSAM closes use plain <code>MOVE</code>.</p>
+    <hr />
+    <h2 id="s10-plm-metadata">s10 — PLM Metadata</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Program ID</td>
+          <td>
+            <code>CBTRN03C</code> (per <code>identification_division.program_id</code>, L23)</td>
+        </tr>
+        <tr>
+          <td>Source file</td>
+          <td>
+            <code>CBTRN03C.CBL</code> (per <code>identification_division.header_comments.program</code>)</td>
+        </tr>
+        <tr>
+          <td>Author</td>
+          <td>
+            <code>AWS</code> (L24)</td>
+        </tr>
+        <tr>
+          <td>Program kind / archetype</td>
+          <td>batch / <code>batch_report</code> (per <code>program_kind</code>, <code>archetype</code>)</td>
+        </tr>
+        <tr>
+          <td>Application</td>
+          <td>CardDemo (per header comment, L3)</td>
+        </tr>
+        <tr>
+          <td>Stated function</td>
+          <td>"Print the transaction detail report" (L5)</td>
+        </tr>
+        <tr>
+          <td>Program version banner</td>
+          <td>
+            <code>* Ver: CardDemo_v2.0-25-gdb72e6b-235 Date: 2025-04-29 11:01:29 CDT</code> (the program's own version stamp, L780, per spine <code>VERSION_INFO</code>)</td>
+        </tr>
+        <tr>
+          <td>Cyclomatic complexity</td>
+          <td>44 (McCabe, per <code>metrics.cyclomatic_complexity</code>)</td>
+        </tr>
+        <tr>
+          <td>Perform nesting depth</td>
+          <td>2 (per <code>metrics.perform_nesting_depth</code>)</td>
+        </tr>
+        <tr>
+          <td>Copybook-expanded source length</td>
+          <td>781 lines <em>(source-derived — STB extraction gap: source-counted line total of the copybook-expanded listing; not in unified STB)</em></td>
+        </tr>
+        <tr>
+          <td>Source computer / object computer</td>
+          <td>Not asserted — the program has no CONFIGURATION SECTION (per <code>environment_division</code>)</td>
+        </tr>
+        <tr>
+          <td>Generator</td>
+          <td>gold_plm_generation (v3 hybrid: L0 spine + unified STB)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>No SOURCE-COMPUTER / OBJECT-COMPUTER paragraphs are present in the program.</p>
+    <hr />
+    <h2 id="s11-business-rules-and-validation">s11 — Business Rules and Validation</h2>
+    <p>CBTRN03C is a reporting program; its "validation" is limited to date-window filtering and referential lookups, not field-level edit rules.</p>
+    <ul>
+      <li>
+        <strong>Reporting date window.</strong>
+        <code>WS-START-DATE</code> and <code>WS-END-DATE</code> are read from the <code>DATEPARM</code> file (L353) and define the inclusive reporting window. The in-program gate <code>TRAN-PROC-TS (1:10) &gt;= WS-START-DATE AND TRAN-PROC-TS (1:10) &lt;= WS-END-DATE</code> (L305–L306) compares the first 10 characters of the transaction processing timestamp (a <code>(start:length)</code> reference modification: characters 1 through 10, i.e. the date portion of the timestamp) against the window. As noted in s05, an out-of-range record drives <code>NEXT SENTENCE</code> (loop exit), and the upstream SORT already enforces the same range — so at runtime the gate is redundant with the SORT <code>INCLUDE COND</code>.</li>
+      <li>
+        <strong>Referential enrichment.</strong> Each transaction's card number, type code, and category key must resolve in the <code>XREF-FILE</code>, <code>TRANTYPE-FILE</code>, and <code>TRANCATG-FILE</code> VSAM files respectively; a non-resolving key is treated as a hard error (<code>INVALID KEY</code> → abend, L618–L642), i.e. the report assumes referentially-complete master files.</li>
+      <li>
+        <strong>First-record guard.</strong>
+        <code>WS-FIRST-TIME</code> (VALUE <code>'Y'</code>, L260) suppresses the account-total emission on the first transaction and triggers one-time header emission (L407–L412).</li>
+    </ul>
+    <p>There are <strong>no field-level edit/validation routines</strong>, no <code>88</code>-level validation-flag families beyond the two I/O result conditions (<code>APPL-AOK</code>=<code>'0'</code>, <code>APPL-EOF</code>=<code>'16'</code>), and no embedded SQL validation (<code>absence_facts</code><code>no_sql</code>).</p>
+    <hr />
+    <h2 id="s12-key-algorithms">s12 — Key Algorithms</h2>
+    <h3 id="three-tier-total-roll-up">Three-tier total roll-up</h3>
+    <p>Amounts accumulate through three cross-record accumulators (per spine <code>FIELD_ROLES</code> — cross-record accumulators: <code>WS-PAGE-TOTAL</code>, <code>WS-ACCOUNT-TOTAL</code>, <code>WS-GRAND-TOTAL</code>, <code>WS-LINE-COUNTER</code>, <code>APPL-RESULT</code>):</p>
+    <ul>
+      <li>Per detail line, <code>1100-WRITE-TRANSACTION-REPORT</code> does <code>ADD TRAN-AMT TO WS-PAGE-TOTAL WS-ACCOUNT-TOTAL</code> (L419).</li>
+      <li>On a card control break, <code>1120-WRITE-ACCOUNT-TOTALS</code> emits <code>WS-ACCOUNT-TOTAL</code> and zeroes it (L439–L442).</li>
+      <li>On a page break, <code>1110-WRITE-PAGE-TOTALS</code> emits <code>WS-PAGE-TOTAL</code>, rolls it into <code>WS-GRAND-TOTAL</code> (<code>ADD WS-PAGE-TOTAL TO WS-GRAND-TOTAL</code>, L429), and zeroes the page total (L430).</li>
+      <li>At EOF close-out, <code>1110-WRITE-GRAND-TOTALS</code> emits <code>WS-GRAND-TOTAL</code> (L451).</li>
+    </ul>
+    <h3 id="pagination">Pagination</h3>
+    <p>
+      <code>1100-WRITE-TRANSACTION-REPORT</code> triggers a page break when <code>FUNCTION MOD(WS-LINE-COUNTER, WS-PAGE-SIZE) = 0</code> (L414), where <code>WS-PAGE-SIZE</code> is 20 (L263–L264). On a page break it emits the page total and re-emits the column headers (<code>1120-WRITE-HEADERS</code>). <code>WS-LINE-COUNTER</code> is incremented on every report write (<code>ADD 1 TO WS-LINE-COUNTER</code>).</p>
+    <h3 id="detected-latent-defects-deterministic-l1-detectors-spine-warnings">Detected latent defects (deterministic L1 detectors + spine warnings)</h3>
+    <p>Two independent deterministic findings identify real defects in the total logic:</p>
+    <ol>
+      <li>
+        <p>
+          <strong>Confirmed accumulator double-write (<code>L1_DETECTORS accumulator_double_writes</code>, status CONFIRMED).</strong>
+          <code>TRAN-AMT</code> is added to <code>WS-PAGE-TOTAL</code> and <code>WS-ACCOUNT-TOTAL</code> at <strong>two</strong> sites: the per-record path (L419) and the EOF close-out path (L332). The source operand <code>TRAN-AMT</code> lives in <code>TRAN-RECORD</code>, whose only writer is a <code>READ ... INTO</code> (L381); because a <code>READ INTO</code> does <strong>not</strong> modify the receiving area on AT END, <code>TRAN-AMT</code> retains the <em>final</em> record's value at close-out, so the last transaction's amount is added a <strong>second time</strong> to the page and account totals (and thus into the grand total via the page roll-up). This is a genuine defect — the final page total, account total, and grand total are inflated by the last record's amount. It is not zeroed and not mutually exclusive with the per-record add.</p>
+      </li>
+      <li>
+        <p>
+          <strong>Final-group (account) subtotal omission (<code>CLOSEOUT_BRANCH_PERFORMS ⚠ FINAL-GROUP OMISSION</code>).</strong>
+          <code>1120-WRITE-ACCOUNT-TOTALS</code> emits a card subtotal <strong>only</strong> on a control break (<code>IF WS-CURR-CARD-NUM NOT= TRAN-CARD-NUM</code> → performed at L315) and is <strong>absent</strong> from the EOF close-out branch (the <code>else</code> at L329 performs only <code>1110-WRITE-PAGE-TOTALS</code> and <code>1110-WRITE-GRAND-TOTALS</code>). Consequently the <strong>last card's account subtotal is never written</strong> — a dropped final subtotal, a latent defect. There is no last-card-break path and no EOF path that emits it; the omission should be documented as such rather than assumed handled.</p>
+      </li>
+    </ol>
+    <p>Both findings are deterministic pipeline results (L1 detector + spine close-out resolution), presented here as verified rather than inferred.</p>
+    <hr />
+    <h2 id="s13-screen-and-report-layouts">s13 — Screen and Report Layouts</h2>
+    <p>CBTRN03C writes a 133-byte fixed report record (<code>FD-REPTFILE-REC PIC X(133)</code>, L85). The report line images are defined in copybook <code>CVTRA07Y</code> (L175–L237):</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Report element</th>
+          <th>Record</th>
+          <th>Key fields / VALUEs</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Report title / name header</td>
+          <td>
+            <code>REPORT-NAME-HEADER</code>
+          </td>
+          <td>
+            <code>REPT-SHORT-NAME</code> VALUE <code>'DALYREPT'</code>; <code>REPT-LONG-NAME</code> VALUE <code>'Daily Transaction Report'</code>; <code>REPT-DATE-HEADER</code> VALUE <code>'Date Range: '</code>; <code>REPT-START-DATE</code> / <code>REPT-END-DATE</code> (populated from <code>WS-START-DATE</code>/<code>WS-END-DATE</code> at L409–L410) with <code>' to '</code> filler (L175–L184)</td>
+        </tr>
+        <tr>
+          <td>Column heading line</td>
+          <td>
+            <code>TRANSACTION-HEADER-1</code>
+          </td>
+          <td>fixed captions: 'Transaction ID', 'Account ID', 'Transaction Type', 'Tran Category', 'Tran Source', 'Amount' (L204–L217)</td>
+        </tr>
+        <tr>
+          <td>Rule / separator line</td>
+          <td>
+            <code>TRANSACTION-HEADER-2</code>
+          </td>
+          <td>
+            <code>PIC X(133) VALUE ALL '-'</code> (L219)</td>
+        </tr>
+        <tr>
+          <td>Detail line</td>
+          <td>
+            <code>TRANSACTION-DETAIL-REPORT</code>
+          </td>
+          <td>
+            <code>TRAN-REPORT-TRANS-ID</code>, <code>TRAN-REPORT-ACCOUNT-ID</code>, <code>TRAN-REPORT-TYPE-CD</code>, <code>TRAN-REPORT-TYPE-DESC</code>, <code>TRAN-REPORT-CAT-CD</code>, <code>TRAN-REPORT-CAT-DESC</code>, <code>TRAN-REPORT-SOURCE</code>, <code>TRAN-REPORT-AMT</code> (<code>PIC -ZZZ,ZZZ,ZZZ.ZZ</code>) (L186–L202)</td>
+        </tr>
+        <tr>
+          <td>Page total</td>
+          <td>
+            <code>REPORT-PAGE-TOTALS</code>
+          </td>
+          <td>caption 'Page Total' + dot leader; <code>REPT-PAGE-TOTAL PIC +ZZZ,ZZZ,ZZZ.ZZ</code> (L221–L225)</td>
+        </tr>
+        <tr>
+          <td>Account total</td>
+          <td>
+            <code>REPORT-ACCOUNT-TOTALS</code>
+          </td>
+          <td>caption 'Account Total' + dot leader; <code>REPT-ACCOUNT-TOTAL PIC +ZZZ,ZZZ,ZZZ.ZZ</code> (L227–L231)</td>
+        </tr>
+        <tr>
+          <td>Grand total</td>
+          <td>
+            <code>REPORT-GRAND-TOTALS</code>
+          </td>
+          <td>caption 'Grand Total' + dot leader; <code>REPT-GRAND-TOTAL PIC +ZZZ,ZZZ,ZZZ.ZZ</code> (L233–L237)</td>
+        </tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>
+        <strong>Lines per page:</strong>
+        <code>WS-PAGE-SIZE</code> = 20 (L263–L264); pagination via the <code>MOD</code> test at L414.</li>
+      <li>
+        <strong>Accumulator fields:</strong>
+        <code>WS-PAGE-TOTAL</code>, <code>WS-ACCOUNT-TOTAL</code>, <code>WS-GRAND-TOTAL</code> (edited output counterparts <code>REPT-PAGE-TOTAL</code>, <code>REPT-ACCOUNT-TOTAL</code>, <code>REPT-GRAND-TOTAL</code>).</li>
+      <li>
+        <strong>Control-break field:</strong>
+        <code>TRAN-CARD-NUM</code> vs <code>WS-CURR-CARD-NUM</code> (L313).</li>
+      <li>
+        <strong>Page/line counters:</strong>
+        <code>WS-LINE-COUNTER</code> is the sole line counter; there is no separate page-counter field (pagination is by the <code>WS-LINE-COUNTER</code> modulus, not a discrete page count).</li>
+      <li>
+        <strong>Carriage control:</strong> none — the report writes carry no <code>AFTER/BEFORE ADVANCING</code> or <code>AFTER PAGE</code> clause (<code>absence_facts</code><code>no_carriage_control</code>); page breaks are handled by re-emitting header lines, not by carriage control.</li>
+    </ul>
+    <hr />
+    <h2 id="s14-data-store-interaction">s14 — Data Store Interaction</h2>
+    <p>Not applicable — the program performs <strong>no DB2/SQL</strong> access (<code>absence_facts</code><code>no_sql</code>; <code>sql</code> empty) and <strong>no IMS DL/I</strong> calls (<code>absence_facts</code><code>no_ims_dli</code>; <code>ims_dli</code> empty). All data access is VSAM/QSAM file I/O documented in s08.</p>
+    <hr />
+    <h2 id="s15-state-machine-documentation">s15 — State Machine Documentation</h2>
+    <p>Not applicable — batch program; no pseudo-conversational state machine (<code>state_machines</code> carries no <code>kind: "state_machine"</code> entry for this program).</p>
+    <h2 id="s16-commarea-structure">s16 — COMMAREA Structure</h2>
+    <p>Not applicable — batch program; no CICS COMMAREA (<code>absence_facts</code>: no CICS; program kind is batch).</p>
+    <h2 id="s17-pf-key-dispatch">s17 — PF Key Dispatch</h2>
+    <p>Not applicable — batch program; no terminal interaction (<code>pfkey_dispatch</code> empty).</p>
+    <hr />
+    <h2 id="s18-copybook-inventory">s18 — Copybook Inventory</h2>
+    <p>All copybooks are inlined in the DATA DIVISION (WORKING-STORAGE / FILE SECTION). Per <code>data_division.copybooks</code>:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Copybook</th>
+          <th>Division / area</th>
+          <th>Provides</th>
+          <th>Consumers</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <code>CVTRA05Y</code>
+          </td>
+          <td>WORKING-STORAGE</td>
+          <td>
+            <code>TRAN-RECORD</code> (350-byte transaction layout)</td>
+          <td>9</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVACT03Y</code>
+          </td>
+          <td>WORKING-STORAGE</td>
+          <td>
+            <code>CARD-XREF-RECORD</code> (50-byte card xref)</td>
+          <td>12</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVTRA03Y</code>
+          </td>
+          <td>WORKING-STORAGE</td>
+          <td>
+            <code>TRAN-TYPE-RECORD</code> (60-byte type record)</td>
+          <td>1</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVTRA04Y</code>
+          </td>
+          <td>WORKING-STORAGE</td>
+          <td>
+            <code>TRAN-CAT-RECORD</code> (60-byte category record)</td>
+          <td>1</td>
+        </tr>
+        <tr>
+          <td>
+            <code>CVTRA07Y</code>
+          </td>
+          <td>WORKING-STORAGE</td>
+          <td>Report line images</td>
+          <td>1</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      <strong>Change-impact.</strong>
+      <code>CVACT03Y</code> has the largest blast radius at <strong>12 consumers</strong> and <code>CVTRA05Y</code> at <strong>9 consumers</strong> (exact counts per <code>cross_corpus.copybook_consumers</code>) — a change to either the card-xref or transaction record layout ripples across many CardDemo programs, so any modification must be coordinated corpus-wide. <code>CVTRA03Y</code>, <code>CVTRA04Y</code>, and <code>CVTRA07Y</code> are each used by only this program (1 consumer) in the corpus, so their blast radius is local.</p>
+    <hr />
+    <h2 id="s19-cross-program-data-flow">s19 — Cross-Program Data Flow</h2>
+    <p>Transcribed verbatim from spine <code>JOB_FLOW</code> (job <code>TRANREPT</code>, per <code>jcl_facts</code>):</p>
+    <h3 id="job-step-sequence-3-steps-harvested">Job-Step Sequence (3 steps harvested)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Step</th>
+          <th>Program</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>STEP05R.PRC001</td>
+          <td>IDCAMS</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>STEP05R</td>
+          <td>SORT</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>STEP10R</td>
+          <td>CBTRN03C (this program)</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 id="step-handoffs-derived-from-file_flow-dsn-joins-pipeline.upstream_steps">Step Handoffs (derived from file_flow DSN joins + pipeline.upstream_steps)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Producer step.DD</th>
+          <th>Dataset</th>
+          <th>Consumer step.DD</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>STEP05R.PRC001 PRC001.FILEOUT</td>
+          <td>AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)</td>
+          <td>STEP05R SORTIN</td>
+        </tr>
+        <tr>
+          <td>STEP05R SORTOUT</td>
+          <td>AWS.M2.CARDDEMO.TRANSACT.DALY(+1)</td>
+          <td>STEP10R TRANFILE</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 id="this-steps-datasets-step10r-steplibsysout-omitted">This Step's Datasets (STEP10R; STEPLIB/SYSOUT omitted)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>DD</th>
+          <th>Dataset</th>
+          <th>DISP</th>
+          <th>Direction</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>TRANFILE</td>
+          <td>AWS.M2.CARDDEMO.TRANSACT.DALY(+1)</td>
+          <td>SHR</td>
+          <td>input (fed by STEP05R SORTOUT)</td>
+        </tr>
+        <tr>
+          <td>CARDXREF</td>
+          <td>AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS</td>
+          <td>SHR</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>TRANTYPE</td>
+          <td>AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS</td>
+          <td>SHR</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>TRANCATG</td>
+          <td>AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS</td>
+          <td>SHR</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>DATEPARM</td>
+          <td>AWS.M2.CARDDEMO.DATEPARM</td>
+          <td>SHR</td>
+          <td>input</td>
+        </tr>
+        <tr>
+          <td>TRANREPT</td>
+          <td>AWS.M2.CARDDEMO.TRANREPT(+1)</td>
+          <td>NEW,CATLG,DELETE</td>
+          <td>output</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 id="cross-program-dataset-sharing-recorded-accessors-per-cross_corpus.dataset_xref">Cross-Program Dataset Sharing (recorded accessors per <code>cross_corpus.dataset_xref</code>)</h3>
+    <ul>
+      <li>
+        <code>AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS</code> — <strong>read</strong>, recorded accessors: CBACT03C (read), CBACT04C (read), CBTRN02C (read), CBTRN03C (read) [accessor_count=4].</li>
+      <li>
+        <code>AWS.M2.CARDDEMO.DATEPARM</code> — read, sole recorded accessor (CBTRN03C) [accessor_count=1].</li>
+      <li>
+        <code>AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS</code> — read, sole recorded accessor (CBTRN03C) [accessor_count=1].</li>
+      <li>
+        <code>AWS.M2.CARDDEMO.TRANREPT</code> — <strong>write</strong>, sole recorded writer (CBTRN03C) [accessor_count=1].</li>
+      <li>
+        <code>AWS.M2.CARDDEMO.TRANSACT.DALY</code> — read, sole recorded accessor (CBTRN03C) [accessor_count=1].</li>
+      <li>
+        <code>AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS</code> — read, sole recorded accessor (CBTRN03C) [accessor_count=1].</li>
+    </ul>
+    <p>These accessor counts are the <em>recorded</em> accessors in the corpus cross-reference, not a claim of corpus-exhaustiveness. The <code>CARDXREF</code> KSDS is the one dataset shared with other programs (four recorded readers, including this one).</p>
+    <hr />
+    <h2 id="s20-subprogram-interface">s20 — Subprogram Interface</h2>
+    <p>Not applicable — CBTRN03C is a top-level batch report driver, not a called subprogram. It has no LINKAGE SECTION and returns to the system via <code>GOBACK</code> (L349); it passes no return code to a caller. The only outbound call is to the Language Environment abend service <code>CEE3ABD</code> (s07). Abnormal termination is signalled to the operating system via that abend (user code 999), not via a return-code contract.</p>
+    <hr />
+    <h2 id="negative-assertions-verified-absences">Negative Assertions (verified absences)</h2>
+    <p>Derived from the STB <code>absence_facts[]</code> array (12 entries, all <code>status=absent</code>, <code>confidence=high</code>):</p>
+    <ul>
+      <li>No embedded SQL (<code>no_sql</code>).</li>
+      <li>No IMS DL/I calls (<code>no_ims_dli</code>).</li>
+      <li>No in-program SORT or MERGE operations (<code>no_sort_merge</code>) — sorting is done by the upstream JCL SORT step, not by CBTRN03C.</li>
+      <li>No CALL to application subprograms (<code>no_app_calls</code>) — the only CALL is to the LE service <code>CEE3ABD</code>.</li>
+      <li>No REWRITE or DELETE operations (<code>no_rewrite_delete</code>, <code>no_delete</code>) — the program is read-only against its input masters and write-only to the report.</li>
+      <li>No STRING, UNSTRING, or INSPECT operations (<code>no_string_inspect</code>).</li>
+      <li>No COMPUTE statements (<code>no_compute</code>) — arithmetic is ADD/SUBTRACT only.</li>
+      <li>No ACCEPT statements (<code>no_accept</code>).</li>
+      <li>No GO TO statements (<code>no_goto</code>).</li>
+      <li>No ON EXCEPTION handling on CALL statements (<code>no_on_exception</code>).</li>
+      <li>No WRITE carriage-control clauses (<code>no_carriage_control</code>) — no AFTER/BEFORE ADVANCING or AFTER PAGE.</li>
+    </ul>
+    <p>
+      <em>End of PLM — CBTRN03C.</em>
+    </p>
+  </body>
+</html>

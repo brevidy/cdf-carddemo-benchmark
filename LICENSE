@@ -1,0 +1,25 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+The documentation, methodology, rubric, and results in this repository are licensed
+under the Creative Commons Attribution 4.0 International License. You are free to share
+and adapt this material for any purpose, provided you give appropriate credit to Brevidy
+and indicate if changes were made.
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+AWS CARDDEMO
+
+The benchmark corpus is AWS CardDemo
+(https://github.com/aws-samples/aws-mainframe-modernization-carddemo), the property of Amazon Web
+Services and licensed under the Apache License, Version 2.0.
+
+This repository redistributes one derivative of that source: samples/CBTRN03C.expanded.cbl, a
+copybook-inlined form of CBTRN03C.cbl together with its five COPY members, included so that the
+line citations in the sample Program Logic Manual can be verified against the exact artifact they
+index. It is redistributed under the Apache License, Version 2.0. The original Amazon copyright and
+license notice are retained verbatim in that file's header, and every inlined copybook block is
+delimited by BEGIN COPY and END COPY marker comments, so the modification is explicit and
+reversible.
+
+No other CardDemo source is redistributed here; the remainder is referenced from the public
+repository.

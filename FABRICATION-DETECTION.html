@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>FABRICATION-DETECTION — CDF CardDemo Benchmark</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  body { max-width: 48em; margin: 2em auto; padding: 0 1em; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; }
+  h1, h2, h3 { line-height: 1.25; } h1 { border-bottom: 2px solid #ddd; padding-bottom: .3em; } h2 { border-bottom: 1px solid #eee; padding-bottom: .2em; margin-top: 1.6em; }
+  code { background: #f6f8fa; padding: .1em .3em; border-radius: 3px; font-size: .92em; }
+  pre { background: #f6f8fa; padding: .8em; border-radius: 6px; overflow-x: auto; } pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1em 0; } th, td { border: 1px solid #ccc; padding: .35em .7em; } th { background: #f5f5f5; }
+  blockquote { border-left: 4px solid #ccc; margin-left: 0; padding-left: 1em; color: #444; }
+  a { color: #0b57a4; }
+  </style>
+</head>
+<body>
+<h1 id="fabrication-detection-the-hard-gate">Fabrication detection: the
+hard-gate</h1>
+<p>The single most important claim in this benchmark is <strong>zero
+entity fabrications</strong>. This document defines what that means and
+how it is enforced, because a fabrication claim is only as credible as
+its definition.</p>
+<h2 id="what-counts-as-a-fabricated-entity">What counts as a "fabricated
+entity"</h2>
+<p>A <strong>fabricated entity</strong> is any <em>named reference</em>
+that appears in the generated documentation but does
+<strong>not</strong> exist in the source code (or its derived Structured
+Technical Baseline). Named references include:</p>
+<ul>
+<li>Field / data-item names (e.g., <code>ACCT-BAL</code>)</li>
+<li>Paragraph and section names</li>
+<li>File and dataset names</li>
+<li>Copybook names</li>
+<li>CICS commands and BMS map names</li>
+<li>Program names in CALL relationships</li>
+</ul>
+<p>If the documentation refers to <code>ACCT-BALANCE</code> but the
+program only defines <code>ACCT-BAL</code>, that is a fabrication — even
+though it is a plausible, nearly-correct guess. In a maintenance
+context, plausible-but-wrong is the dangerous failure mode, so it is
+treated as a hard failure.</p>
+<h2 id="what-is-not-a-fabrication">What is <em>not</em> a
+fabrication</h2>
+<p>Fabrication detection targets <strong>named entities</strong>, not
+prose. A narrative sentence that explains business logic is subject to
+the quality rubric (accuracy, usefulness), but it is the <em>entity
+grounding</em> — the specific names and citations — that the hard-gate
+enforces absolutely. Appropriately-qualified inferences ("this report
+appears to feed downstream reconciliation") are not fabrications;
+asserting an unverifiable claim <em>as fact</em> is a rubric deduction,
+handled separately.</p>
+<h2 id="how-the-gate-works">How the gate works</h2>
+<ol type="1">
+<li>Stage 1 produces the Structured Technical Baseline (STB) — the
+deterministic inventory of every real entity in the program.</li>
+<li>Stage 2 generates the PLM, grounded in the STB with line-number
+citations.</li>
+<li><strong>Before delivery,</strong> every named reference in the PLM
+is cross-checked against the STB and the source.</li>
+<li>If any named reference is not found, the PLM is <strong>rejected and
+re-processed, not patched.</strong> A patched document hides the
+failure; a rejected one surfaces it.</li>
+</ol>
+<p>The cross-check resolves each reference to the underlying entity
+rather than matching raw text, so legitimate COBOL surface variants —
+qualified, reference-modified, and subscripted references, and the
+different names by which the same file or dataset is called — are
+grounded rather than flagged, and truthfully-documented absence is
+recognized rather than treated as a fabrication. Only a name that
+resolves to no real entity or alias trips the gate — and that triggers
+re-processing, not a patch.</p>
+<h2 id="why-report-it-separately-from-the-quality-score">Why report it
+separately from the quality score</h2>
+<p>Quality and fabrication are different kinds of claims. A document can
+read beautifully and still contain an invented field name; a document
+can be terse and contain none. Folding them into one number would hide
+exactly the property that regulated buyers care most about. So the
+benchmark reports two facts side by side: <strong>98.7 quality</strong>
+and <strong>0 fabrications</strong>.</p>
+</body>
+</html>

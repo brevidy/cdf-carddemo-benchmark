@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>RESULTS — CDF CardDemo Benchmark</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  body { max-width: 48em; margin: 2em auto; padding: 0 1em; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; }
+  h1, h2, h3 { line-height: 1.25; } h1 { border-bottom: 2px solid #ddd; padding-bottom: .3em; } h2 { border-bottom: 1px solid #eee; padding-bottom: .2em; margin-top: 1.6em; }
+  code { background: #f6f8fa; padding: .1em .3em; border-radius: 3px; font-size: .92em; }
+  pre { background: #f6f8fa; padding: .8em; border-radius: 6px; overflow-x: auto; } pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1em 0; } th, td { border: 1px solid #ccc; padding: .35em .7em; } th { background: #f5f5f5; }
+  blockquote { border-left: 4px solid #ccc; margin-left: 0; padding-left: 1em; color: #444; }
+  a { color: #0b57a4; }
+  </style>
+</head>
+<body>
+<h1 id="results">Results</h1>
+<h2 id="overall">Overall</h2>
+<ul>
+<li><strong>Mean rubric score: 98.7 / 100</strong> across <strong>42
+programs</strong> and <strong>8 archetypes</strong></li>
+<li><strong>Standard deviation: 0.9</strong> (n = 42)</li>
+<li><strong>Entity fabrications: 0</strong></li>
+</ul>
+<blockquote>
+<p><strong>Recomputing this figure.</strong> The overall score is a flat
+mean of the 42 per-program scores in <a
+href="results/scores.csv"><code>results/scores.csv</code></a>, which
+computes to 98.666667 and publishes as <strong>98.7</strong>. It is
+deliberately <em>not</em> an average of the eight archetype means, which
+would over-weight archetypes containing one or two programs; that
+calculation gives 98.5. Where the two disagree, §4.3 of <a
+href="METHODOLOGY.md"><code>METHODOLOGY.md</code></a> mandates the flat
+per-program mean.</p>
+</blockquote>
+<h2 id="by-archetype">By archetype</h2>
+<table>
+<thead>
+<tr>
+<th>Archetype</th>
+<th style="text-align: center;">Programs</th>
+<th style="text-align: center;">Mean score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CICS Other</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">99.4</td>
+</tr>
+<tr>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">11</td>
+<td style="text-align: center;">99.1</td>
+</tr>
+<tr>
+<td>Batch Report</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">99.1</td>
+</tr>
+<tr>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">8</td>
+<td style="text-align: center;">98.6</td>
+</tr>
+<tr>
+<td>CICS Menu</td>
+<td style="text-align: center;">6</td>
+<td style="text-align: center;">98.4</td>
+</tr>
+<tr>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">7</td>
+<td style="text-align: center;">98.3</td>
+</tr>
+<tr>
+<td>Batch Utility</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">97.7</td>
+</tr>
+<tr>
+<td>Called Subprogram</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">97.7</td>
+</tr>
+<tr>
+<td><strong>Overall</strong></td>
+<td style="text-align: center;"><strong>42</strong></td>
+<td style="text-align: center;"><strong>98.7</strong></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Archetype assignment in this table reflects the rubric applied at
+scoring; one program (<code>PAUDBUNL</code>) was classified batch-report
+by the pipeline classifier but scored under the batch-file-maintenance
+rubric — a recorded assignment mismatch.</p>
+</blockquote>
+<h2 id="per-program-scores">Per-program scores</h2>
+<p>Every program's score of record (mean of its three per-generation
+medians), one decimal, with its separately-gated fabrication count.
+Machine-readable copy: <a
+href="results/scores.csv"><code>results/scores.csv</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Program</th>
+<th>Archetype</th>
+<th style="text-align: center;">Score</th>
+<th style="text-align: center;">Fabrications</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>COPAUS2C</td>
+<td>CICS Other</td>
+<td style="text-align: center;">100.0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBACT04C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.9</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COACCT01</td>
+<td>CICS Other</td>
+<td style="text-align: center;">99.8</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COCRDLIC</td>
+<td>CICS Menu</td>
+<td style="text-align: center;">99.8</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBACT02C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.7</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBACT03C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.7</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBACT01C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBTRN03C</td>
+<td>Batch Report</td>
+<td style="text-align: center;">99.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COBTUPDT</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.3</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COCRDSLC</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">99.3</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBTRN01C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.3</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COUSR01C</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">99.3</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COADM01C</td>
+<td>CICS Menu</td>
+<td style="text-align: center;">99.2</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COTRTUPC</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">99.2</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBCUS01C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">99.1</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COTRN02C</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">99.1</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COPAUA0C</td>
+<td>CICS Other</td>
+<td style="text-align: center;">99.0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COPAUS0C</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">99.0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COTRTLIC</td>
+<td>CICS Menu</td>
+<td style="text-align: center;">99.0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COCRDUPC</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">98.9</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COUSR03C</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">98.9</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COACTVWC</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">98.8</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBSTM03B</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">98.8</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>PAUDBUNL</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">98.7</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBSTM03A</td>
+<td>Batch Report</td>
+<td style="text-align: center;">98.7</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CODATE01</td>
+<td>CICS Other</td>
+<td style="text-align: center;">98.7</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CORPT00C</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">98.6</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBTRN02C</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">98.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COSGN00C</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">98.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COUSR00C</td>
+<td>CICS Menu</td>
+<td style="text-align: center;">98.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CBPAUP0C</td>
+<td>Called Subprogram</td>
+<td style="text-align: center;">98.4</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>CSUTLDTC</td>
+<td>Called Subprogram</td>
+<td style="text-align: center;">98.2</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COACTUPC</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">98.1</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COPAUS1C</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">98.0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COBSWAIT</td>
+<td>Batch Utility</td>
+<td style="text-align: center;">97.7</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COUSR02C</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">97.6</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COTRN01C</td>
+<td>CICS Inquiry</td>
+<td style="text-align: center;">97.4</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>PAUDBLOD</td>
+<td>Batch File Maintenance</td>
+<td style="text-align: center;">97.2</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COMEN01C</td>
+<td>CICS Menu</td>
+<td style="text-align: center;">97.1</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COTRN00C</td>
+<td>CICS Menu</td>
+<td style="text-align: center;">97.0</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>COBIL00C</td>
+<td>CICS Data Entry</td>
+<td style="text-align: center;">96.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+<tr>
+<td>DBUNLDGS</td>
+<td>Called Subprogram</td>
+<td style="text-align: center;">96.5</td>
+<td style="text-align: center;">0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reading-the-scores">Reading the scores</h2>
+<p><strong>What a maintenance programmer gets.</strong> At these scores,
+a programmer receiving the PLMs can trust the field names, control-flow
+descriptions, I/O operations, and business-logic explanations without
+cross-referencing source code for basic comprehension. That is the bar
+the benchmark is designed to test — not literary quality, but
+<em>whether the document is safe to act on</em>.</p>
+<p><strong>Where the 1.3 points go.</strong> Deductions below 100
+typically reflect inferences about business context that cannot be
+mechanically verified from source alone — for example, who consumes a
+report or when a batch job runs in production. In well-formed PLMs these
+are qualified as inferences rather than asserted as fact, which is the
+correct behavior for regulated environments and is <em>rewarded</em> by
+the rubric even though it caps the score short of 100.</p>
+<p><strong>Where the low archetypes sit, and why.</strong> The two
+lowest archetype means are <strong>Batch Utility</strong> (97.7,
+<strong>n = 1</strong>) and <strong>Called Subprogram</strong> (97.7,
+<strong>n = 3</strong>) — both small samples, so a single program moves
+the mean and neither number should be read as a broad claim about the
+archetype. Their scores are driven by the same cap the rest of the
+corpus hits, only more of it: these programs carry a higher proportion
+of non-derivable operational and caller context (what invokes a pure
+linkage routine, or what a utility does in the production job stream)
+that the source alone does not settle, and which well-formed PLMs
+correctly hedge as inference rather than assert. The cap is by design —
+appropriately-qualified uncertainty is scored as correctness — not a
+quality defect. (Batch Report, previously the low archetype at 96.7, is
+no longer low: at 99.1 it sits with the strongest batch programs after
+the pipeline fixes in this vintage.)</p>
+<h2 id="the-bottom-line">The bottom line</h2>
+<p>A mean of 98.7 across 42 programs spanning 8 archetypes, with zero
+fabricated entities, means the generated documentation is consistently
+accurate enough for production maintenance use — and, because
+fabrication is gated separately, accurate in a way that holds up to
+audit rather than merely reading well.</p>
+</body>
+</html>

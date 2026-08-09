@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>SCORING_EXPLAINED — CDF CardDemo Benchmark</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  body { max-width: 48em; margin: 2em auto; padding: 0 1em; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; }
+  h1, h2, h3 { line-height: 1.25; } h1 { border-bottom: 2px solid #ddd; padding-bottom: .3em; } h2 { border-bottom: 1px solid #eee; padding-bottom: .2em; margin-top: 1.6em; }
+  code { background: #f6f8fa; padding: .1em .3em; border-radius: 3px; font-size: .92em; }
+  pre { background: #f6f8fa; padding: .8em; border-radius: 6px; overflow-x: auto; } pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1em 0; } th, td { border: 1px solid #ccc; padding: .35em .7em; } th { background: #f5f5f5; }
+  blockquote { border-left: 4px solid #ccc; margin-left: 0; padding-left: 1em; color: #444; }
+  a { color: #0b57a4; }
+  </style>
+</head>
+<body>
+<h1
+id="how-cdf-scores-documentation-quality--the-complete-explanation">How
+CDF scores documentation quality — the complete explanation</h1>
+<p><strong>Audience:</strong> anyone who needs to publicize, defend, or
+understand the CDF benchmark numbers — marketing, sales engineering, and
+technical reviewers. This is the one document that puts the whole
+scoring story together; the other three files (<a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a>, <a
+href="RUBRIC.html"><code>RUBRIC.html</code></a>, <a
+href="FABRICATION-DETECTION.html"><code>FABRICATION-DETECTION.html</code></a>)
+are the detailed sources it draws on.</p>
+<hr />
+<h2 id="tldr--what-the-number-actually-means">TL;DR — what the number
+actually means</h2>
+<p>CDF turns COBOL programs into <strong>Program Logic Manuals
+(PLMs)</strong> — maintenance documentation — and reports the result as
+<strong>two numbers, side by side</strong>:</p>
+<blockquote>
+<p><strong><code>98.7</code> average quality (0–100) · <code>0</code>
+fabricated entities</strong></p>
+</blockquote>
+<p>Those numbers are meaningful because of <em>how they are produced and
+graded</em>, not because a model was asked to rate itself. Three
+properties do the work, and every claim in this repo traces back to one
+of them:</p>
+<ol type="1">
+<li><strong>Grounded generation</strong> — the factual content (layouts,
+offsets, control flow, call graph) is generated
+<em>deterministically</em> and transcribed verbatim; the AI writes prose
+around fixed facts, it does not invent them.</li>
+<li><strong>Independent grading</strong> — a <em>different AI
+vendor</em> grades the output against the source, so no vendor grades
+its own work.</li>
+<li><strong>Repeated, not cherry-picked</strong> — every program is
+generated multiple times and graded multiple times; the reported number
+is built from <strong>per-document medians</strong>, and every low
+individual score is inspected on the record.</li>
+</ol>
+<p>If someone asks "why should I trust 98.7?", the answer is those three
+properties — not the number.</p>
+<hr />
+<h2 id="1-two-numbers-never-one">1. Two numbers, never one</h2>
+<p>Quality and fabrication are different kinds of claim, so they are
+reported separately and never blended:</p>
+<ul>
+<li><strong>Quality (0–100)</strong> — how well the documentation
+supports real maintenance work (§3–§4).</li>
+<li><strong>Fabrications (a count)</strong> — how many named entities in
+the documentation don't exist in the source. This is a <strong>hard
+pass/fail gate</strong>, not a scored dimension (§5).</li>
+</ul>
+<p>Folding them into one average would let a fluent-but-wrong document
+hide a hallucination behind a high score. Regulated buyers care most
+about exactly the thing an average would bury, so it stays its own
+number.</p>
+<hr />
+<h2 id="2-why-the-score-is-meaningful-grounded-generation">2. Why the
+score is meaningful: grounded generation</h2>
+<p>The pipeline has two stages:</p>
+<pre><code>COBOL source ──► Stage 1: deterministic extraction ──► STB (fact inventory)
+                                                         │
+                          ┌──────────────────────────────┘
+                          ▼
+        deterministic &quot;spine&quot; (fixed facts as tables)
+                          │
+                          ▼
+   Stage 2: AI writes narrative AROUND the fixed facts ──► PLM</code></pre>
+<ul>
+<li><strong>Stage 1 (no AI):</strong> independent parsers decompose each
+program into a <strong>Structured Technical Baseline (STB)</strong> — a
+machine-readable inventory of every verifiable fact (data structures,
+control flow, I/O, CICS commands, JCL, call graph). Because it is
+deterministic, every STB fact is <strong>reproducible and auditable back
+to specific source lines</strong> — and, importantly, it is not
+<em>assumed</em> infallible: the adversarial grader (§3) checks the
+documentation against the <strong>original source</strong>, so if an
+extraction gap ever produces a wrong or missing fact, it surfaces as a
+caught, classified defect and is fixed <strong>in the extractor, for
+every program</strong> — never patched in one document.</li>
+<li><strong>The spine:</strong> from the STB, CDF builds a deterministic
+<strong>fact scaffold</strong> — record and COMMAREA layouts with byte
+offsets and per-field read/write direction, control-flow structure, the
+inbound/outbound call graph — as fixed tables.</li>
+<li><strong>Stage 2 (AI):</strong> the model <strong>transcribes those
+tables verbatim</strong> and writes only the surrounding narrative
+(business purpose, flow, maintenance guidance), grounded in the scaffold
+and in specific source lines.</li>
+</ul>
+<p><strong>Why this matters for the score:</strong> the numbers and
+layouts in a PLM are <em>transcribed deterministic values</em>, not
+figures a model reasoned its way to. So when the grader checks them, it
+is verifying <strong>transcription fidelity</strong>, not adjudicating
+the model's arithmetic — a wrong byte offset is a <em>caught
+defect</em>, not a matter of opinion. This is the foundation the
+"grounded" and "zero-fabrication" claims rest on. (Detail: <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §3.)</p>
+<hr />
+<h2 id="3-why-the-score-is-credible-independent-adversarial-grading">3.
+Why the score is credible: independent, adversarial grading</h2>
+<p>The generator and the grader are <strong>different AI vendors on
+purpose</strong>:</p>
+<ul>
+<li><strong>Generation</strong> — an Anthropic Claude model (Opus
+class).</li>
+<li><strong>Grading</strong> — an OpenAI GPT-5.5 model, in a separate
+harness.</li>
+</ul>
+<p>This is the single most important control against the classic way an
+AI benchmark inflates itself: a model (or its sibling) grading output
+that shares its own blind spots. CDF <strong>tested</strong> this rather
+than assuming it — two <em>same-vendor</em> graders agreed only
+moderately (Cohen's κ ≈ 0.48), and in at least one real case
+<strong>three same-vendor graders passed a document that contained a
+genuine contradiction, which a cross-vendor grader caught</strong> (~8–9
+points of false confidence avoided).</p>
+<p>The grader gets the PLM, the <strong>original source</strong>, the
+<strong>STB</strong>, and the <strong>deterministic fact scaffold
+(spine)</strong> — the full basis the document claims to be grounded in
+— and is run <strong>adversarially</strong>: its job is to find
+contradictions and unsupported claims, not to be charitable. (Detail: <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §4.1–4.2.)</p>
+<hr />
+<h2 id="4-what-quality-measures-the-archetype-rubric">4. What "quality"
+measures: the archetype rubric</h2>
+<p>Different program types need different documentation, so scoring is
+<strong>archetype-specific</strong>. Each program is classified into one
+of <strong>eight archetypes</strong>, then scored on <strong>six
+maintenance-scenario tasks</strong> — each a real question a programmer
+brings to the doc ("trace what this job updated"; "which PF-key does
+what"). Each task is scored <code>coverage × quality × 100</code> (a doc
+must be both complete <em>and</em> correct to score high), and the six
+are combined by <strong>archetype-specific weights</strong>.</p>
+<p>The weights encode what actually matters for that program type — for
+example:</p>
+<table>
+<thead>
+<tr>
+<th>Archetype</th>
+<th>Highest-weighted task</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Called Subprogram</td>
+<td>Interface Contract (30%)</td>
+</tr>
+<tr>
+<td>CICS Menu</td>
+<td>Menu Options &amp; Routing (30%)</td>
+</tr>
+<tr>
+<td>CICS Inquiry</td>
+<td>File→Screen Data Flow (25%)</td>
+</tr>
+<tr>
+<td>Batch File Maintenance</td>
+<td>File Update Logic (25%)</td>
+</tr>
+<tr>
+<td>Batch Report</td>
+<td>Totaling Hierarchy (25%)</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>full weight tables for all eight archetypes</strong> are
+in <a href="RUBRIC.html"><code>RUBRIC.html</code></a>. Two design choices
+there are worth repeating to a skeptic: appropriately-qualified
+inferences and source-true <em>statements of absence</em> are scored as
+<strong>correct</strong> (humility is not penalized), and a separate
+diagnostic (<code>grounding_coverage</code>) measures citation density
+but <strong>never feeds the score</strong>.</p>
+<hr />
+<h2 id="5-the-fabrication-hard-gate">5. The fabrication hard-gate</h2>
+<p>Before any quality task is scored, every named entity in the PLM —
+field, paragraph, file, copybook, CICS command/map, CALL'd program — is
+resolved against the source and STB. <strong>If any name doesn't exist
+there, the document is rejected and re-processed, not patched.</strong>
+Plausible-but-wrong (writing <code>ACCT-BALANCE</code> for
+<code>ACCT-BAL</code>) is treated as a hard failure, because in
+maintenance that is the dangerous case. Legitimate aliases for the same
+resource (a file's JCL DDNAME vs its CICS dataset name) are <em>not</em>
+fabrications. (Detail: <a
+href="FABRICATION-DETECTION.html"><code>FABRICATION-DETECTION.html</code></a>.)</p>
+<p>This gate is why "zero fabrications" is a <strong>structural property
+of what ships</strong>, not a lucky statistic.</p>
+<hr />
+<h2 id="6-from-one-document-to-a-corpus-number-repeated-audited">6. From
+one document to a corpus number: repeated, audited</h2>
+<p>Neither generation nor grading is treated as deterministic, so
+neither runs once:</p>
+<ul>
+<li><strong>Multiple generations</strong> — each program is documented
+independently <strong>3 times</strong>, so the number reflects the
+pipeline's <em>typical</em> output, not its best attempt. Each
+generation is stamped with the <strong>exact pipeline version</strong>
+that produced it, and the run manifest records that stamp per generation
+— so any version differences between generations are disclosed, never
+averaged away silently.</li>
+<li><strong>Multiple evaluations</strong> — each document is graded
+independently <strong>3 times</strong>; the <strong>score of record is
+the median of the three</strong> (robust to one anomalous grading
+roll).</li>
+<li><strong>No hidden failures</strong> — <strong>every individual
+grading roll below 90 on any task is individually triaged</strong>, even
+when the program's median passes, and classified on the record as a real
+defect (fixed) or a grading artifact (documented). A good median is
+never allowed to bury a one-in-three failure.</li>
+</ul>
+<p>Aggregation is transparent: per-generation median-of-3 gradings →
+<strong>per-program figure = the mean of the three generation
+medians</strong> (per-generation medians recorded in the run ledger) →
+corpus mean, with no program dropped to improve the total. (Detail: <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §4.3.)</p>
+<hr />
+<h2 id="7-how-to-talk-about-it-defensible-phrasings">7. How to talk
+about it (defensible phrasings)</h2>
+<p><strong>Say:</strong></p>
+<ul>
+<li>"Two independent facts: 98.7 average quality and zero fabricated
+entities."</li>
+<li>"Graded by a different AI vendor than the one that wrote it — no
+model grades its own work."</li>
+<li>"The facts are extracted deterministically; the AI writes
+explanation around them, it doesn't invent them."</li>
+<li>"Each program graded three times; we report the median and
+hand-audit every low roll."</li>
+<li>"Scored against public, archetype-specific rubrics — the weights are
+published."</li>
+</ul>
+<p><strong>Don't say:</strong></p>
+<ul>
+<li>"Zero hallucinations." Say <strong>"zero fabricated
+<em>entities</em>"</strong> — that is the gate's exact, provable scope;
+unqualified "zero hallucinations" over-claims.</li>
+<li>"Human experts graded it" — unless <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §4.5 is resolved
+to disclose a real human-SME step. The quality score is an independent
+<strong>AI</strong> grader (with deterministic fabrication/entity checks
+underneath).</li>
+<li>"100%" or "perfect" <strong>about the corpus</strong> — the rubric
+is designed so an honest <em>corpus aggregate</em> lands ~98–99, not
+100. (Individual programs do legitimately score a 100 median — simple
+programs documented completely — so per-program 100s in the published
+table are expected, not suspicious; it is a <em>corpus-wide</em> perfect
+score that would be a red flag.)</li>
+</ul>
+<hr />
+<h2 id="8-what-a-third-party-can-and-cannot-reproduce">8. What a third
+party can and cannot reproduce</h2>
+<ul>
+<li><strong>Public:</strong> the corpus (AWS CardDemo, vendored at
+application version 1.0.0), the eight archetypes, and the rubric weights
+(<a href="RUBRIC.html"><code>RUBRIC.html</code></a>). A reviewer can re-run
+the published rubric with their own grader.</li>
+<li><strong>Proprietary:</strong> the CDF pipeline (Stage-1 parsers, the
+spine) and the specific model versions. So a third party can verify
+<strong>what</strong> was measured and <strong>how it was
+scored</strong>, but cannot reproduce the pipeline itself. This limit is
+stated plainly rather than hidden.</li>
+</ul>
+<hr />
+<h2 id="9-before-this-ships--open-confirmations">9. Before this ships —
+open confirmations</h2>
+<p>All pre-publication confirmations are now resolved against the final
+full-42 publication run (recorded in the ratification package,
+2026-07-29).</p>
+<p><strong>Resolved (filled in the source docs):</strong></p>
+<ul>
+<li><strong>Archetype taxonomy &amp; mixed-behavior rule</strong> — the
+eight definitions and the dominant-behavior, single-label classifier are
+stated (<a href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a>
+§2).</li>
+<li><strong>Spine disclosure depth</strong> — the conceptual minimum
+only (deterministic tables transcribed verbatim, narrative grounded in
+them); the mechanism stays proprietary.</li>
+<li><strong>Models</strong> — Anthropic Claude Opus (generation) and
+OpenAI GPT-5.5 (grading, selected as the strongest adversarial judge
+over Claude Opus and Gemini 3.1 Pro).</li>
+<li><strong>Grader-agreement evidence</strong> — the same-vendor κ =
+0.48 (decorrelation study, 2026-05-09/10) and the "three same-vendor
+graders missed a control-flow contradiction the cross-vendor grader
+caught" case both trace to recorded runs.</li>
+<li><strong>Human review</strong> — early informal human-SME spot-checks
+are disclosed; the absence of a recent, systematic SME calibration is
+flagged as a tracked open item (a stratified sample with published κ /
+α), not claimed as done.</li>
+<li><strong>Aggregation of record</strong> — a flat mean of per-program
+scores (each program's score = the mean of its per-generation medians),
+reported with its standard deviation; explicitly <strong>not</strong>
+archetype-weighted.</li>
+<li><strong>Published bar</strong> — aggregate ≥ 95 with no task below
+90 on the score of record; not published until every program either
+meets that floor or carries an <strong>individually-audited, recorded
+grading-artifact exception</strong> (a documented grader error on a
+correct document — never a document defect; see §6, "no hidden
+failures").</li>
+<li><strong>Corpus source</strong> — public CardDemo, vendored (version
+1.0.0), stable; no commit pin required.</li>
+</ul>
+<p><strong>Resolved against the publication run:</strong></p>
+<ol type="1">
+<li><strong>The headline number</strong> — RESOLVED:
+<strong>98.7</strong> (std dev 0.9), the flat mean of the 42 per-program
+scores from the full-42 run under the §4.3 protocol (ratification
+package, 2026-07-29).</li>
+<li><strong>Full-42 coverage</strong> — RESOLVED: the final wave scores
+all 42 CardDemo programs (a roster-census guard in the generation driver
+verifies the full 42-program roster, including <code>COUSR01C</code>,
+before any run counts as full-corpus).</li>
+<li><strong>Model provenance</strong> — RESOLVED:
+<code>--model opus</code> is not a single point-version, so it is
+recorded per generation from the run-session transcripts (attached to
+the run manifest). Generation spans <code>claude-opus-4-7</code>,
+<code>claude-opus-4-8</code>, and <code>claude-opus-5</code> across the
+vintage chain, disclosed as a mix rather than a single version (see <a
+href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a> §3).</li>
+<li><strong>Module provenance (CardDemo sub-projects)</strong> —
+RESOLVED: the corpus composition is disclosed (29 core
+<code>app/cbl</code> programs + 13 optional extension-module programs,
+e.g. <code>COACCT01</code> from <code>app/app-vsam-mq/</code>; recorded
+per program in the run manifest — see <code>METHODOLOGY.html</code> §1).
+Say "the CardDemo repository's full COBOL program set," not "every
+core-application program."</li>
+</ol>
+<hr />
+<p><em>Sources: <a href="METHODOLOGY.html"><code>METHODOLOGY.html</code></a>
+(how it's produced and graded) · <a
+href="RUBRIC.html"><code>RUBRIC.html</code></a> (what's scored, all weights)
+· <a
+href="FABRICATION-DETECTION.html"><code>FABRICATION-DETECTION.html</code></a>
+(the hard-gate).</em></p>
+</body>
+</html>
