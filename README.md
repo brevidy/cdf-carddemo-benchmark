@@ -115,5 +115,9 @@ modernization. Learn more at **https://brevidy.com**.
 
 The documentation, rubric, and methodology in this repository are released under
 **CC BY 4.0** — you may share and adapt them with attribution. See [`LICENSE`](LICENSE).
-AWS CardDemo is the property of Amazon Web Services under its own license; this repository does
-not redistribute CardDemo source.
+AWS CardDemo is the property of Amazon Web Services and is licensed under the Apache License,
+Version 2.0. This repository redistributes one derivative of that source —
+[`samples/CBTRN03C.expanded.cbl`](samples/CBTRN03C.expanded.cbl), a copybook-inlined form of
+`CBTRN03C.cbl` included so the sample manual's line citations can be verified — with the original
+Amazon copyright notice retained verbatim. No other CardDemo source is redistributed here. See
+[`LICENSE`](LICENSE) for the full terms.
